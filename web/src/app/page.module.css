@@ -11,13 +11,13 @@
 /* The headline as a line-name board. */
 .heroBoard {
   justify-self: start;
-  max-width: 17ch;
+  max-width: 25ch;
   padding: calc(var(--u) * 3) calc(var(--u) * 4.5) calc(var(--u) * 3.25);
   border-radius: 32px;
   /* Navy in both themes: a line-name board is a painted sign, not the page. */
   background: #0b2540;
   color: #ffffff;
-  font-size: clamp(2.25rem, 4.4vw, 4rem);
+  font-size: clamp(2.25rem, 4.2vw, 3.75rem);
   letter-spacing: -0.03em;
   line-height: 1.04;
   box-shadow: var(--shadow);
@@ -126,6 +126,7 @@
   }
   .heroTerminus {
     order: 1;
+    justify-items: stretch;
   }
   .heroMap {
     order: 2;

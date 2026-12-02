@@ -131,8 +131,15 @@
 
 .stopTrack {
   fill: none;
-  stroke: var(--rule);
+  stroke: color-mix(in srgb, var(--amber) 35%, var(--ground));
   stroke-width: 5;
+}
+
+/* At night a tinted track turns muddy; the amber arc alone carries the state. */
+@media (prefers-color-scheme: dark) {
+  .stopTrack {
+    stroke: var(--rule);
+  }
 }
 
 /* The objection window: the ring fills as the days run out. */

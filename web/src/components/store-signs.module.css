@@ -28,9 +28,9 @@ a.sign:hover {
 }
 
 .soon {
-  background: transparent;
+  background: var(--ground-2);
   color: var(--ink);
-  border: 2px dashed var(--rule);
+  border: 2px solid var(--rule);
 }
 
 .platform {

@@ -143,6 +143,9 @@
     position: relative;
   }
   .stop::before {
+    grid-row: auto;
+    grid-column: auto;
+    align-self: stretch;
     position: absolute;
     left: 9px;
     top: 13px;

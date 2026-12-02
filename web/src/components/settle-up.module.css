@@ -160,9 +160,9 @@
 
 /* On phones the drawing scales down, so its labels scale up to stay readable. */
 @media (max-width: 640px) {
+  /* Too small to label each route; the timetable beside it carries the amounts. */
   .amount {
-    font-size: 30px;
-    stroke-width: 9px;
+    display: none;
   }
   .person {
     font-size: 32px;
