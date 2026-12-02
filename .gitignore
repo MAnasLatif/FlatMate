@@ -52,3 +52,6 @@ Thumbs.db
 
 # Archify diagram output
 .archify/
+
+# Impeccable design-skill working files (local only)
+.impeccable/

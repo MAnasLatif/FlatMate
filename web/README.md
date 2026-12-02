@@ -25,7 +25,7 @@ It is not a web version of the app. It has no sign-in, stores no user data, sets
 - The Overpass font through `next/font`, self-hosted at build time
 - Vitest for unit tests
 
-The visual direction (the flat as a metro network) is recorded in `../.impeccable/surfaces/web.md`, and product facts the copy relies on in `../PRODUCT.md`.
+The design system (the flat as a metro network) is recorded in [`../DESIGN.md`](../DESIGN.md), and the product facts the copy relies on in [`../PRODUCT.md`](../PRODUCT.md).
 
 ## Running it
 
