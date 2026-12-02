@@ -11,17 +11,17 @@ You need Node.js (current LTS) and an Android phone or emulator (or an iOS devic
 ```sh
 cd app
 npm install
-cp .env.example .env    # then fill in the two values
+cp .env.example .env    # then set EXPO_PUBLIC_API_URL
 ```
 
 There are two ways to open the app:
 
 - **Development build (the normal way).** A FlatMate build installed on the device that loads your code from the dev server. Build it once, as described below, then run `npm start` and open the app on the device. It runs every native module the app uses, including push notifications.
-- **Expo Go (quick checks only).** Run `npm run start:go` and scan the QR code with the Expo Go app. Expo Go does not contain every native module the app uses, so some features will fail in it, for example push notifications on Android and the encrypted session storage behind sign-in.
+- **Expo Go (quick checks only).** Run `npm run start:go` and scan the QR code with the Expo Go app. Expo Go does not contain every native module the app uses, so some features will fail in it, for example push notifications on Android and the secure session storage behind sign-in.
 
-The home screen runs without a `.env` file. The Supabase client reads the configuration the first time it is imported and stops with a clear error if a value is missing.
+The app reads its configuration the first time it talks to the API and stops with a clear error if a value is missing.
 
-A `.env.local` file, if you keep one (for example pointing at the local stack), wins over `.env`. The dev server bundles the values from these files directly, so variables set in the shell do not override them. To run against the hosted project, move `.env.local` aside and restart the dev server with `--clear`.
+A `.env.local` file, if you keep one (for example pointing at the local API), wins over `.env`. The dev server bundles the values from these files directly, so variables set in the shell do not override them. To run against the deployed API, move `.env.local` aside and restart the dev server with `--clear`.
 
 ### Development build
 
@@ -40,7 +40,7 @@ When the build finishes, open the link EAS prints on the phone and install the A
 | `preview`     | Testing a standalone build without the dev server | Installable APK   |
 | `production`  | Store releases                                    | Play Store bundle |
 
-Cloud builds do not receive your local `.env`. Before a `preview` or `production` build, store the two `EXPO_PUBLIC_` values as EAS environment variables for that environment (`npx eas-cli@latest env:create`).
+Cloud builds do not receive your local `.env`. Before a `preview` or `production` build, store the `EXPO_PUBLIC_` values as EAS environment variables for that environment (`npx eas-cli@latest env:create`).
 
 ## Scripts
 
@@ -53,11 +53,8 @@ Cloud builds do not receive your local `.env`. Before a `preview` or `production
 | `npm run typecheck`                       | TypeScript, strict mode                        |
 | `npm test`                                | Jest unit tests                                |
 | `npm run format` / `npm run format:check` | Prettier                                       |
-| `npm run db:types`                        | Regenerate `src/types/database.ts`             |
 
 CI runs `lint`, `typecheck` and `test` on every pull request.
-
-`db:types` reads the schema from the local Supabase stack, so start it first (see [supabase/README.md](../supabase/README.md)). Run it after every migration and commit the result with the migration.
 
 ## Layout
 
@@ -81,7 +78,7 @@ app/
 │   │                           logic, components and tests.
 │   ├── components/             UI shared by more than one feature: the screen container, form fields
 │   │                           (text, password, date picker), the app logo, the tab header back arrow.
-│   ├── lib/                    Infrastructure: configuration, Supabase client, query client, money formatting.
+│   ├── lib/                    Infrastructure: configuration, API and auth clients, query client, money formatting.
 │   ├── test/                   Test helpers, such as rendering inside the app's providers.
 │   ├── types/database.ts       Generated from the database schema by `npm run db:types`. Never edited by hand.
 │   ├── global.css              Tailwind, Uniwind and HeroUI Native styles.
@@ -97,15 +94,15 @@ Tests sit next to the code they test, as `name.test.ts`. Tests for a route go in
 
 ## How data flows
 
-A screen calls a feature's hooks; hooks wrap TanStack Query around the feature's `api.ts`; `api.ts` calls Supabase through the client in `src/lib/supabase.ts`. Reads are table selects or read-only functions, and writes are always database functions (`supabase.rpc`). After a write, a hook invalidates the affected cache keys: everything about an apartment's money is under `['money', apartmentId]` (`useRefreshMoney`), and apartment data under `['apartments', apartmentId]`. The full picture is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md#data-in-the-app).
+A screen calls a feature's hooks; hooks wrap TanStack Query around the feature's `api.ts`; `api.ts` calls the FlatMate API through `api()` in `src/lib/api.ts`, which sends the session cookie Better Auth keeps in SecureStore (`src/lib/auth-client.ts`). A refusal arrives as an `ApiError` whose code each feature's `errors.ts` turns into a sentence. Photos upload to the API with `uploadPrivateImage`, and records list them with links signed for an hour. After a write, a hook invalidates the affected cache keys: everything about an apartment's money is under `['money', apartmentId]` (`useRefreshMoney`), and apartment data under `['apartments', apartmentId]`. The full picture is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md#data-in-the-app).
 
 React Query follows the device: `src/lib/network.ts` tells it when the device goes offline or online and when the app returns to the foreground, so loads pause offline and stale data refetches on return. Reads retry only failures that could change; writes never wait in a queue and fail at once offline. `Screen` shows a `FreshnessBanner` offline, with when the data was last updated, and online when a refresh failed over saved data.
 
-Loaded data is saved on the device (`src/lib/saved-cache.ts`), so it stays readable offline and appears at once on the next launch. It is encrypted with `EncryptedStorage` (`src/lib/encrypted-storage.ts`), the same scheme as the session, kept per user for up to 7 days, and deleted at sign-out. Signed image links and failed loads are never saved. The splash screen stays up until it is restored. A query whose data must never be saved goes in `UNSAVED_QUERY_ROOTS` there.
+Loaded data is saved on the device (`src/lib/saved-cache.ts`), so it stays readable offline and appears at once on the next launch. It is encrypted with `EncryptedStorage` (`src/lib/encrypted-storage.ts`), its key in SecureStore, kept per user for up to 7 days, and deleted at sign-out. Signed image links and failed loads are never saved. The splash screen stays up until it is restored. A query whose data must never be saved goes in `UNSAVED_QUERY_ROOTS` there.
 
-The app is event-driven ([SRS section 7](../docs/SRS.md#7-offline-use-and-live-updates)). `src/lib/realtime-topic.ts` joins a private Realtime topic; `src/features/sync/` holds the router: `changes.ts` maps each kind of change event to the cache keys it makes stale, and `hooks.ts` listens on the user's topic while signed in (`(app)/_layout.tsx`) and on the open apartment's topic while it is open (`apartments/[apartmentId]/_layout.tsx`). On (re)joining a topic it refreshes what may have missed an event; when a membership ends it stops listening and drops that apartment's unshown money data.
+The app is event-driven ([SRS section 7](../docs/SRS.md#7-offline-use-and-live-updates)). `src/lib/realtime-topic.ts` opens a WebSocket to the API for a topic (`user:<id>` or `apartment:<id>`) and reconnects after a drop; `src/features/sync/` holds the router: `changes.ts` maps each kind of change event to the cache keys it makes stale, and `hooks.ts` listens on the user's topic while signed in (`(app)/_layout.tsx`) and on the open apartment's topic while it is open (`apartments/[apartmentId]/_layout.tsx`). On (re)joining a topic it refreshes what may have missed an event; when a membership ends it stops listening and drops that apartment's unshown money data.
 
-Notifications live in `src/features/notifications/`: the red dots for unread notifications (`unread.ts` says which place each belongs to and which screen clears it, [SRS section 6.2](../docs/SRS.md#62-where-the-red-dots-are)), registering the device for push after sign-in, and opening the record a tapped push is about. Sign-out removes the device first. Android push needs a Firebase file at build time, through `GOOGLE_SERVICES_JSON`; the setup is in [supabase/README.md](../supabase/README.md#push-notifications-setup).
+Notifications live in `src/features/notifications/`: the red dots for unread notifications (`unread.ts` says which place each belongs to and which screen clears it, [SRS section 6.2](../docs/SRS.md#62-where-the-red-dots-are)), registering the device for push after sign-in, and opening the record a tapped push is about. Sign-out removes the device first. Android push needs a Firebase file at build time, through `GOOGLE_SERVICES_JSON`; the setup is in [api/README.md](../api/README.md#push-notifications).
 
 ## Rules specific to this folder
 
@@ -128,29 +125,28 @@ Notifications live in `src/features/notifications/`: the red dots for unread not
 
 ## Dependencies
 
-| Package                                                                                                                                                                                                           | Why it is here                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `expo`, `react-native`, `react`                                                                                                                                                                                   | The platform (Expo SDK 58)                                                                               |
-| `expo-router`                                                                                                                                                                                                     | File-based navigation with typed routes                                                                  |
-| `heroui-native`                                                                                                                                                                                                   | Component library and theme                                                                              |
-| `uniwind`, `tailwindcss`, `tailwind-merge`, `tailwind-variants`                                                                                                                                                   | Styling engine HeroUI Native is built on                                                                 |
-| `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`, `@lodev09/react-native-true-sheet`, `expo-blur` | Required by HeroUI Native and navigation                                                                 |
-| `@supabase/supabase-js`                                                                                                                                                                                           | Auth, database, storage and functions client. Pinned to an exact version.                                |
-| `expo-secure-store`, `@react-native-async-storage/async-storage`, `aes-js`, `react-native-get-random-values`                                                                                                      | Encrypted storage for the session and saved data                                                         |
-| `@tanstack/react-query`                                                                                                                                                                                           | Fetching, caching and loading and error states for server data                                           |
-| `@react-native-community/netinfo`                                                                                                                                                                                 | Network status, so data loads pause offline and resume on reconnect                                      |
-| `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister`                                                                                                                                 | Saving loaded data on the device and restoring it at launch                                              |
-| `expo-sqlite`                                                                                                                                                                                                     | The store behind the saved data, without AsyncStorage's size limit                                       |
-| `zod`                                                                                                                                                                                                             | Validation of configuration and of input at the app's boundaries                                         |
-| `react-hook-form`, `@hookform/resolvers`                                                                                                                                                                          | Forms with validation                                                                                    |
-| `expo-notifications`, `expo-device`                                                                                                                                                                               | Push notifications                                                                                       |
-| `expo-image`, `expo-image-picker`                                                                                                                                                                                 | Displaying images, and taking or picking receipts, payment proofs and the profile photo                  |
-| `expo-crypto`                                                                                                                                                                                                     | SHA-256 for the PKCE sign-in check (`src/lib/web-crypto.ts`); needs a development build that includes it |
-| `expo-clipboard`                                                                                                                                                                                                  | Copying account numbers, and pasting a join code                                                         |
-| `expo-print`, `expo-sharing`                                                                                                                                                                                      | Statements and reports made as PDFs on the phone and opened in the share sheet                           |
-| `expo-linking`, `expo-web-browser`                                                                                                                                                                                | Deep links and the Google sign-in flow                                                                   |
-| `expo-splash-screen`, `expo-status-bar`, `expo-system-ui`, `expo-constants`, `expo-font`                                                                                                                          | App shell                                                                                                |
-| `expo-dev-client`                                                                                                                                                                                                 | The development build                                                                                    |
+| Package                                                                                                                                                                                                           | Why it is here                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `expo`, `react-native`, `react`                                                                                                                                                                                   | The platform (Expo SDK 58)                                                              |
+| `expo-router`                                                                                                                                                                                                     | File-based navigation with typed routes                                                 |
+| `heroui-native`                                                                                                                                                                                                   | Component library and theme                                                             |
+| `uniwind`, `tailwindcss`, `tailwind-merge`, `tailwind-variants`                                                                                                                                                   | Styling engine HeroUI Native is built on                                                |
+| `react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`, `@lodev09/react-native-true-sheet`, `expo-blur` | Required by HeroUI Native and navigation                                                |
+| `better-auth`, `@better-auth/expo`, `expo-network`                                                                                                                                                                | Sign-in and the session, kept in SecureStore, against the API                           |
+| `expo-secure-store`, `@react-native-async-storage/async-storage`, `aes-js`, `react-native-get-random-values`                                                                                                      | The session, and encrypted storage for saved data                                       |
+| `@tanstack/react-query`                                                                                                                                                                                           | Fetching, caching and loading and error states for server data                          |
+| `@react-native-community/netinfo`                                                                                                                                                                                 | Network status, so data loads pause offline and resume on reconnect                     |
+| `@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister`                                                                                                                                 | Saving loaded data on the device and restoring it at launch                             |
+| `expo-sqlite`                                                                                                                                                                                                     | The store behind the saved data, without AsyncStorage's size limit                      |
+| `zod`                                                                                                                                                                                                             | Validation of configuration and of input at the app's boundaries                        |
+| `react-hook-form`, `@hookform/resolvers`                                                                                                                                                                          | Forms with validation                                                                   |
+| `expo-notifications`, `expo-device`                                                                                                                                                                               | Push notifications                                                                      |
+| `expo-image`, `expo-image-picker`                                                                                                                                                                                 | Displaying images, and taking or picking receipts, payment proofs and the profile photo |
+| `expo-clipboard`                                                                                                                                                                                                  | Copying account numbers, and pasting a join code                                        |
+| `expo-print`, `expo-sharing`                                                                                                                                                                                      | Statements and reports made as PDFs on the phone and opened in the share sheet          |
+| `expo-linking`, `expo-web-browser`                                                                                                                                                                                | Deep links and the Google sign-in flow                                                  |
+| `expo-splash-screen`, `expo-status-bar`, `expo-system-ui`, `expo-constants`, `expo-font`                                                                                                                          | App shell                                                                               |
+| `expo-dev-client`                                                                                                                                                                                                 | The development build                                                                   |
 
 `expo-device` is installed and is not used by any screen yet.
 
