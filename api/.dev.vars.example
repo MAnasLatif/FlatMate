@@ -1,4 +1,6 @@
 # Copy to .dev.vars for local development. Never commit the real file.
+# The address the phone uses to reach `npm run dev`, such as your computer's LAN address.
+PUBLIC_URL=http://localhost:5173
 BETTER_AUTH_SECRET=replace-with-32-or-more-random-characters
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

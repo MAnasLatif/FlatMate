@@ -10,6 +10,8 @@ export default defineConfig({
     name: WORKER_NAME,
     compatibilityDate: '2026-11-27',
     entrypoint,
+    // Cloudflare creates the DNS record and certificate on deploy.
+    domains: ['api.flatmate.anaslatif.dev'],
     exports: {
       // One instance per apartment: holds members' WebSockets and broadcasts change events.
       ApartmentHub: exports.durableObject({ storage: 'sqlite' }),
@@ -26,7 +28,8 @@ export default defineConfig({
         simple: { limit: 10, period: 60 },
       }),
       APP_SCHEME: bindings.text('flatmate'),
-      PUBLIC_URL: bindings.text('http://localhost:5173'),
+      // Local development overrides this in .dev.vars.
+      PUBLIC_URL: bindings.text('https://api.flatmate.anaslatif.dev'),
       EMAIL_FROM: bindings.text('FlatMate <no-reply@anaslatif.dev>'),
       BETTER_AUTH_SECRET: bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),

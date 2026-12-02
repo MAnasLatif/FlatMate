@@ -87,7 +87,7 @@ Steps that change a Cloudflare account. Read each command before running it, and
 
 3. Apply the schema: `npx cf d1 migrations apply <database id> --dir migrations`.
 4. Onboard the sender domain of `EMAIL_FROM` in Email Service (Email > Email Sending in the dashboard) and wait until it is verified. Until then, sign-up and reset codes cannot be sent.
-5. Set `PUBLIC_URL` and `EMAIL_FROM` in `cloudflare.config.ts` to the API's public address and sender, and add a custom domain for the Worker if you use one.
+5. Check `domains`, `PUBLIC_URL` and `EMAIL_FROM` in `cloudflare.config.ts`: the API's custom domain (production uses `api.flatmate.anaslatif.dev`, whose zone must be in the same account), its public address, and the sender. Local development sets its own `PUBLIC_URL` in `.dev.vars`.
 6. Deploy with the secrets, from a file you keep outside the repository:
 
    ```sh
