@@ -373,7 +373,7 @@ Receipts, payment proofs, dispute evidence and profile photos are in private Sto
 | 1 Financial MVP | Apartments, roles, joining, expenses, splits, payers, receipts, ledgers, accounts, payments, objection windows, disputes, settlement, exits, offline reading, live sync, notifications | Done |
 | 2 Automation and reporting | Repeatable expenses, reminders and push preferences, push receipts, search and comparison, PDF statements, quick-adds, budgets, activity | Done |
 | 3 Shared living | Deposits, inventory, rooms and room splits, offline expense queue, debt simplification | Done |
-| 4 Release | Marketing website, privacy policy and terms, production environment (backups, restore, Realtime limits), error reporting and monitoring, quality pass (accessibility, performance), Android and iOS store releases, open-source launch | Open |
+| 4 Release | Marketing website, privacy policy and terms, production environment (backups, restore, Realtime limits), error reporting and monitoring, quality pass (accessibility, performance), Android and iOS store releases, open-source launch | In progress: the website, with the privacy policy, terms, support and account deletion pages, is built in `web/` |
 
 Before release, the hosted project also needs Google sign-in (an OAuth client) and the invite-email secrets.
 
@@ -388,6 +388,7 @@ These shape the code and are summarized here; [ARCHITECTURE.md](ARCHITECTURE.md)
 5. **Unread dots instead of an inbox** (section 6.2).
 6. **Supabase Edge Functions** only where the database cannot do the work itself: push delivery and invite emails.
 7. **Passwords** need at least 8 characters. Supabase's leaked-password protection (passwords found in known breaches are refused) needs the Pro plan, so it is off on the free plan and is to be turned on with the production upgrade; the app already explains that refusal.
+8. **The website** (`web/`) is Next.js 16 with the App Router, statically rendered, styled with plain CSS tokens and CSS modules rather than a UI library, and hosted on Vercel at `flatmate.anaslatif.dev`. It has no accounts, cookies or analytics. Its interactive diagrams compute the example flat's splits with the same largest-remainder rule as the app (section 5.1), covered by unit tests.
 
 ## 14. Product decisions
 

@@ -2,7 +2,7 @@
 
 An open-source app for sharing flat expenses. Roommates record shared costs, split them fairly, see who owes whom, resolve disagreements, and settle up each month.
 
-> **Status: Phases 0 to 3 done.** The Android app and the Supabase backend cover expenses, disputes, payments, settlement, repeatable bills, reports, deposits, inventory, rooms, offline use and debt simplification. Next is the release work: the website and the store releases. See the [roadmap](#roadmap).
+> **Status: Phases 0 to 3 done.** The Android app and the Supabase backend cover expenses, disputes, payments, settlement, repeatable bills, reports, deposits, inventory, rooms, offline use and debt simplification. The release work has started: the website is built in `web/`. Next are the store releases. See the [roadmap](#roadmap).
 
 ## What it does
 
