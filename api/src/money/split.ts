@@ -27,7 +27,10 @@ const isWhole = (value: unknown): value is number =>
  * remainders, ties to the earliest user id. The result is in user id order
  * and always sums to `total`.
  */
-export function apportion(total: number, weights: { userId: string; weight: number }[]): Share[] {
+export function apportion(
+  total: number,
+  weights: { userId: string; weight: number | bigint }[],
+): Share[] {
   const ordered = [...weights].sort(byUser);
   const totalWeight = ordered.reduce((sum, w) => sum + BigInt(w.weight), 0n);
   if (totalWeight === 0n) throw invalid('invalid_share');

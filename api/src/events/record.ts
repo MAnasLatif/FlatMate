@@ -149,6 +149,11 @@ function recipients(event: AuditEvent): Recipients[] {
         },
       ];
     }
+    case 'recurring_bill.amount_needed':
+    case 'recurring_bill.needs_review':
+      return [
+        { type, recordType: 'recurring', sql: CURRENT_ADMINS, params: [apartmentId, apartmentId] },
+      ];
     case 'member.joined':
     case 'member.left':
     case 'member.removed': {
