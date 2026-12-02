@@ -1,0 +1,446 @@
+/* Hero: the headline as a line-name board over the live map. */
+.hero {
+  padding-block: calc(var(--u) * 5) calc(var(--u) * 4);
+}
+
+.heroInner {
+  display: grid;
+  gap: calc(var(--u) * 4);
+}
+
+/* The headline as a line-name board. */
+.heroBoard {
+  justify-self: start;
+  max-width: 25ch;
+  padding: calc(var(--u) * 3) calc(var(--u) * 4.5) calc(var(--u) * 3.25);
+  border-radius: 32px;
+  /* Navy in both themes: a line-name board is a painted sign, not the page. */
+  background: #0b2540;
+  color: #ffffff;
+  font-size: clamp(2.25rem, 4.2vw, 3.75rem);
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  box-shadow: var(--shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  .heroBoard {
+    background: #17385e;
+  }
+}
+
+/* The lead rides a line that ends at a terminus, where the store signs wait. */
+.heroRoute {
+  display: grid;
+  grid-template-columns: minmax(0, 46ch) minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: calc(var(--u) * 3);
+}
+
+.heroTrack {
+  position: relative;
+  height: var(--line);
+  border-radius: 5px;
+  background: linear-gradient(
+    to right,
+    var(--blue) 0 33.33%,
+    var(--green) 33.33% 66.66%,
+    var(--purple) 66.66% 100%
+  );
+}
+
+.heroTrack::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -14px;
+  width: 6px;
+  height: 38px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.heroTerminus {
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+  justify-items: start;
+}
+
+@media (max-width: 1080px) {
+  .heroRoute {
+    grid-template-columns: 1fr;
+    gap: calc(var(--u) * 2.5);
+  }
+  .heroTrack {
+    display: none;
+  }
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 1.5);
+  align-items: center;
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+  min-height: 52px;
+  padding: 0 calc(var(--u) * 3);
+  border-radius: 999px;
+  border: 2px solid var(--rule);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.0625rem;
+  text-decoration: none;
+  transition: border-color 160ms var(--ease-out);
+}
+
+.secondary:hover {
+  border-color: var(--ink);
+}
+
+.heroMap {
+  padding: calc(var(--u) * 3);
+  border-radius: calc(var(--radius) + 6px);
+  background: var(--ground);
+  border: 1px solid var(--rule);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding-top: calc(var(--u) * 3);
+  }
+  .heroInner {
+    gap: calc(var(--u) * 2.5);
+  }
+  .heroBoard {
+    padding: calc(var(--u) * 2.25) calc(var(--u) * 2.75) calc(var(--u) * 2.5);
+    border-radius: 24px;
+  }
+  /* On phones the map comes straight after the signs; the lead follows it. */
+  .heroRoute {
+    display: contents;
+  }
+  .heroTerminus {
+    order: 1;
+    justify-items: stretch;
+  }
+  .heroMap {
+    order: 2;
+  }
+  .heroLead {
+    order: 3;
+    font-size: 1.0625rem;
+  }
+  .heroMap {
+    padding: calc(var(--u) * 2);
+  }
+}
+
+/* Journey: the four stops of a cost, on one line. */
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--u) * 4);
+  position: relative;
+  padding-top: calc(var(--u) * 5);
+}
+
+.journey::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--u) * 1.5);
+  left: 14px;
+  right: 0;
+  height: var(--line);
+  border-radius: 5px;
+  background: linear-gradient(
+    to right,
+    var(--blue) 0 25%,
+    var(--amber) 25% 50%,
+    var(--green) 50% 75%,
+    var(--purple) 75% 100%
+  );
+}
+
+.journeyStop {
+  position: relative;
+  display: grid;
+  gap: calc(var(--u) * 1);
+  align-content: start;
+}
+
+.journeyDot {
+  position: absolute;
+  top: calc(var(--u) * -5 + 1px);
+  left: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ground);
+  border: 6px solid var(--ink);
+}
+
+.journeyStop h3 {
+  font-size: 1.375rem;
+  letter-spacing: -0.015em;
+  padding-top: calc(var(--u) * 1);
+}
+
+.journeyStop p {
+  color: var(--ink-2);
+}
+
+@media (max-width: 860px) {
+  .journey {
+    grid-template-columns: 1fr;
+    padding-top: 0;
+    padding-left: calc(var(--u) * 6);
+    gap: calc(var(--u) * 4);
+  }
+  .journey::before {
+    top: 14px;
+    bottom: 14px;
+    left: 12px;
+    right: auto;
+    width: var(--line);
+    height: auto;
+    background: linear-gradient(
+      to bottom,
+      var(--blue) 0 25%,
+      var(--amber) 25% 50%,
+      var(--green) 50% 75%,
+      var(--purple) 75% 100%
+    );
+  }
+  .journeyDot {
+    top: 2px;
+    left: calc(var(--u) * -6);
+  }
+  .journeyStop h3 {
+    padding-top: 0;
+  }
+}
+
+/* Two columns that stack. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: calc(var(--u) * 6);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .split {
+    grid-template-columns: 1fr;
+    gap: calc(var(--u) * 4);
+  }
+}
+
+.prose {
+  display: grid;
+  gap: calc(var(--u) * 2);
+  max-width: var(--measure);
+  font-size: 1.125rem;
+}
+
+.statusKey {
+  margin: 0;
+  display: grid;
+  gap: calc(var(--u) * 2.5);
+}
+
+.statusKey div {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: calc(var(--u) * 2);
+  align-items: baseline;
+}
+
+.statusKey dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+@media (max-width: 640px) {
+  .statusKey div {
+    grid-template-columns: 1fr;
+    gap: calc(var(--u) * 0.75);
+  }
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px calc(var(--u) * 1.5) 0;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  border: 2px solid currentColor;
+}
+
+.chipProvisional {
+  color: var(--amber-ink);
+  background: color-mix(in srgb, var(--amber) 14%, var(--ground));
+}
+
+.chipDisputed {
+  color: #c2410c;
+  background: color-mix(in srgb, #ea580c 12%, var(--ground));
+}
+
+@media (prefers-color-scheme: dark) {
+  .chipDisputed {
+    color: #fb923c;
+  }
+}
+
+.chipFinal {
+  color: var(--ink);
+}
+
+/* Never touches the money. */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 6);
+}
+
+@media (max-width: 760px) {
+  .compare {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compareTitle {
+  font-size: 1.25rem;
+  margin-bottom: calc(var(--u) * 2.5);
+  color: var(--ink-2);
+  letter-spacing: -0.01em;
+}
+
+.compareList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: calc(var(--u) * 2);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.compareList li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: calc(var(--u) * 1.5);
+}
+
+.iconYes {
+  color: var(--green);
+  margin-top: 1px;
+}
+
+.iconNo {
+  color: #ff8a66;
+  margin-top: 1px;
+}
+
+/* Feature guide: three lines with their stops. */
+.lines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--u) * 5);
+}
+
+@media (max-width: 900px) {
+  .lines {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lineGuide {
+  display: grid;
+  gap: calc(var(--u) * 2.5);
+  align-content: start;
+}
+
+.lineName {
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
+  padding: calc(var(--u) * 0.75) calc(var(--u) * 2) calc(var(--u) * 0.5);
+  border-radius: 999px;
+  /* The darker -ink shade keeps the panel's text at 4.5:1 in both themes. */
+  background: var(--line-ink);
+  color: var(--on-line);
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+}
+
+.lineStops {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 calc(var(--u) * 4);
+  position: relative;
+  display: grid;
+  gap: calc(var(--u) * 2.25);
+  font-weight: 600;
+}
+
+.lineStops::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: 6px;
+  width: 8px;
+  border-radius: 4px;
+  background: var(--line-color);
+}
+
+.lineStops li {
+  position: relative;
+}
+
+.lineStops li::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--u) * -4 + 3px);
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ground);
+  border: 4px solid var(--ink);
+}
+
+.alsoRuns {
+  max-width: var(--measure);
+  color: var(--ink-2);
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+  justify-self: start;
+  font-weight: 800;
+  font-size: 1.125rem;
+  color: var(--blue-ink);
+  text-decoration: none;
+}
+
+.textLink:hover {
+  text-decoration: underline;
+}
+
+.note {
+  color: var(--ink-2);
+  max-width: var(--measure);
+}

@@ -1,0 +1,207 @@
+.figure {
+  margin: 0;
+  display: grid;
+  gap: calc(var(--u) * 2);
+}
+
+.mapHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 1.5);
+}
+
+.mapTitle {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 1);
+}
+
+.legendButton {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+  min-height: 44px;
+  padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 1.25);
+  border: 2px solid var(--rule);
+  border-radius: 999px;
+  background: var(--ground);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+.legendButton:hover {
+  border-color: var(--line-color);
+}
+
+.legendButton[aria-pressed='true'] {
+  border-color: var(--line-color);
+  background: color-mix(in srgb, var(--line-color) 12%, var(--ground));
+}
+
+.swatch {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line-color);
+}
+
+.desktop,
+.strip {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.strip {
+  display: none;
+  max-width: 420px;
+}
+
+@media (max-width: 759px) {
+  .desktop {
+    display: none;
+  }
+  .strip {
+    display: block;
+  }
+}
+
+/* Lines */
+.line {
+  transition: opacity 320ms var(--ease-out);
+}
+
+.lineMuted {
+  opacity: 0.16;
+}
+
+.track {
+  fill: none;
+  stroke: var(--line-color);
+  stroke-width: var(--line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lineActive .track {
+  stroke-width: calc(var(--line) + 3px);
+}
+
+.endTick {
+  stroke: var(--line-color);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.lineName {
+  font-size: 17px;
+  font-weight: 800;
+  fill: var(--ink);
+}
+
+/* Stops */
+.stop {
+  transition: opacity 320ms var(--ease-out);
+}
+
+.stopMuted {
+  opacity: 0.22;
+}
+
+.stopFill {
+  fill: var(--ground);
+}
+
+.stopRing {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.stopTrack {
+  fill: none;
+  stroke: color-mix(in srgb, var(--amber) 35%, var(--ground));
+  stroke-width: 5;
+}
+
+/* At night a tinted track turns muddy; the amber arc alone carries the state. */
+@media (prefers-color-scheme: dark) {
+  .stopTrack {
+    stroke: var(--rule);
+  }
+}
+
+/* The objection window: the ring fills as the days run out. */
+.stopProgress {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: var(--elapsed) 1;
+  stroke-dashoffset: 0;
+  animation: windowFill 1600ms var(--ease-out) 400ms backwards;
+}
+
+@keyframes windowFill {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+
+.stopName {
+  font-size: 16px;
+  font-weight: 800;
+  fill: var(--ink);
+}
+
+.stopDetail {
+  font-size: 13.5px;
+  font-weight: 600;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.stopWindow {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--amber-ink);
+}
+
+.readout {
+  min-height: calc(var(--u) * 7);
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.5);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.finalKey {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--ink);
+  text-decoration-thickness: 3px;
+}
+
+.provisionalKey {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--amber);
+  text-decoration-thickness: 3px;
+}
+
+.synthetic {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}

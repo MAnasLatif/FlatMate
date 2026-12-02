@@ -103,6 +103,7 @@ Skills are packaged instructions for one technology or kind of task, written by 
 | Skill | Load it when |
 |---|---|
 | `vercel-composition-patterns` | Designing a reusable component's API, or refactoring a component that has grown too many boolean props. |
+| `impeccable` | Designing, critiquing or polishing any interface: the website's pages or the app's screens. Read `PRODUCT.md` (product facts) and `DESIGN.md` (the design system) before changing a page. Its working files go in `.impeccable/`, which is not committed. |
 | `archify` | The user asks for a diagram (architecture, workflow, sequence, data flow, state, ERD, class, tree, timeline) or for an answer as a one-page explainer. |
 | `find-skills` | No installed skill covers the task and you want to check whether one exists. |
 

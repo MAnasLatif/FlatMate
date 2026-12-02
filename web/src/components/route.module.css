@@ -1,0 +1,101 @@
+/*
+ * The route line sits in the left gutter of every section. Headings carry a
+ * station that sits on it; content runs to the right of the line.
+ */
+.section {
+  --spine: calc(var(--gutter) + 9px);
+  --indent: calc(var(--u) * 8);
+  position: relative;
+  padding-block: calc(var(--u) * 12) calc(var(--u) * 4);
+}
+
+.section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: max(var(--spine), calc((100% - var(--max)) / 2 + 9px));
+  width: 6px;
+  background: var(--ink);
+}
+
+.inner {
+  position: relative;
+  padding-left: calc(var(--gutter) + var(--indent));
+}
+
+.title {
+  position: relative;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  max-width: 20ch;
+  margin-bottom: calc(var(--u) * 4);
+}
+
+.station {
+  position: absolute;
+  left: calc(var(--indent) * -1 - 2px);
+  top: 0.12em;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ground);
+  border: 6px solid var(--ink);
+}
+
+.body {
+  display: grid;
+  gap: calc(var(--u) * 4);
+}
+
+/* Enamel sign: the section on a navy panel, the line passing through it. */
+.sign {
+  --ink: #eaf1f8;
+  --ink-2: #b8c7d8;
+  --ground: #0b2540;
+  --rule: #2a4466;
+  background: #0b2540;
+  color: #eaf1f8;
+  margin-block: calc(var(--u) * 10);
+  padding-block: calc(var(--u) * 12);
+}
+
+@media (prefers-color-scheme: dark) {
+  .sign {
+    --ground: #13304f;
+    background: #13304f;
+  }
+}
+
+.sign .station {
+  background: var(--ground);
+}
+
+/* The end of the line. */
+.terminus::before {
+  bottom: auto;
+  height: calc(var(--u) * 14);
+}
+
+.terminus::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--u) * 14);
+  left: calc(max(var(--spine), calc((100% - var(--max)) / 2 + 9px)) - 13px);
+  width: 32px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .section {
+    --indent: calc(var(--u) * 5);
+    --spine: calc(var(--gutter) + 6px);
+    padding-block: calc(var(--u) * 9) calc(var(--u) * 3);
+  }
+  .station {
+    width: 22px;
+    height: 22px;
+    border-width: 5px;
+  }
+}

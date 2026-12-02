@@ -1,0 +1,78 @@
+.signs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 1.5);
+}
+
+.sign {
+  display: grid;
+  gap: 2px;
+  min-width: 200px;
+  padding: calc(var(--u) * 1.25) calc(var(--u) * 2.5) calc(var(--u) * 1.5);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ground);
+  text-decoration: none;
+}
+
+a.sign {
+  box-shadow: var(--shadow);
+  transition: transform 160ms var(--ease-out);
+}
+
+a.sign:hover {
+  transform: translateY(-2px);
+}
+
+.soon {
+  background: var(--ground-2);
+  color: var(--ink);
+  border: 2px solid var(--rule);
+}
+
+.platform {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: inherit;
+  opacity: 0.78;
+}
+
+.store {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.large .sign {
+  min-width: 240px;
+  padding: calc(var(--u) * 1.75) calc(var(--u) * 3) calc(var(--u) * 2);
+}
+
+.large .store {
+  font-size: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .signs {
+    flex-wrap: nowrap;
+  }
+  .signs li {
+    flex: 1;
+  }
+  .sign {
+    width: 100%;
+    min-width: 0;
+    padding: calc(var(--u) * 1) calc(var(--u) * 1.75) calc(var(--u) * 1.25);
+  }
+  .store {
+    font-size: 1.125rem;
+  }
+  .large .sign {
+    min-width: 0;
+  }
+}
