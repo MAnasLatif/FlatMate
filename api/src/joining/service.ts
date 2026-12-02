@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 
 import { currentMembership } from '../authz/membership.ts';
 import { sendInviteEmail } from '../email/send.ts';
+import { withUrls } from '../files/storage.ts';
 import { generateCode, hashCode, sha256Hex, showCode } from '../lib/codes.ts';
 import { db } from '../lib/db.ts';
 import { AppError } from '../lib/errors.ts';
@@ -252,7 +253,7 @@ export type JoinRequest = {
   id: string;
   userId: string;
   displayName: string | null;
-  avatarPath: string | null;
+  avatarUrl: string | null;
   createdAt: string;
 };
 
@@ -260,15 +261,15 @@ export type JoinRequest = {
 export async function joinRequests(apartmentId: string): Promise<JoinRequest[]> {
   const { results } = await db()
     .prepare(
-      `select r.id, r.user_id as userId, u.name as displayName, u.avatarPath as avatarPath,
+      `select r.id, r.user_id as userId, u.name as displayName, u.avatarPath as storageKey,
          r.created_at as createdAt
        from join_requests r join "user" u on u.id = r.user_id
        where r.apartment_id = ? and r.state = 'pending'
        order by r.created_at`,
     )
     .bind(apartmentId)
-    .all<JoinRequest>();
-  return results;
+    .all<Omit<JoinRequest, 'avatarUrl'> & { storageKey: string | null }>();
+  return (await withUrls(results)).map(({ url, ...request }) => ({ ...request, avatarUrl: url }));
 }
 
 type RequestRow = {

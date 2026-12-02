@@ -1,4 +1,5 @@
 import type { AuditEvent } from '../events/record.ts';
+import { withUrls } from '../files/storage.ts';
 import { adjustmentWrite } from '../ledger/adjustments.ts';
 import { pairPayable } from '../ledger/balances.ts';
 import { db, type Statement } from '../lib/db.ts';
@@ -644,7 +645,7 @@ export type PaymentDetail = {
     createdAt: string;
     resolvedAt: string | null;
   }[];
-  proofs: { id: string; createdAt: string }[];
+  proofs: { id: string; createdAt: string; url: string | null }[];
 };
 
 export async function paymentDetail(userId: string, paymentId: string): Promise<PaymentDetail> {
@@ -664,7 +665,8 @@ export async function paymentDetail(userId: string, paymentId: string): Promise<
       .bind(paymentId),
     database
       .prepare(
-        `select id, created_at as createdAt from payment_attachments where payment_id = ? order by created_at`,
+        `select id, created_at as createdAt, storage_path as storageKey from payment_attachments
+         where payment_id = ? order by created_at`,
       )
       .bind(paymentId),
   ]);
@@ -673,7 +675,9 @@ export async function paymentDetail(userId: string, paymentId: string): Promise<
     objections: (
       (objections?.results ?? []) as (PaymentDetail['objections'][number] & { is_late: number })[]
     ).map(({ is_late, ...objection }) => ({ ...objection, isLate: is_late === 1 })),
-    proofs: (proofs?.results ?? []) as PaymentDetail['proofs'],
+    proofs: await withUrls(
+      (proofs?.results ?? []) as { id: string; createdAt: string; storageKey: string }[],
+    ),
   };
 }
 

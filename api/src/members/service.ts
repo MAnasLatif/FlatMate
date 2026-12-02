@@ -1,4 +1,5 @@
 import { currentMembership, type Membership } from '../authz/membership.ts';
+import { withUrls } from '../files/storage.ts';
 import { db } from '../lib/db.ts';
 import { AppError } from '../lib/errors.ts';
 import { newId } from '../lib/ids.ts';
@@ -16,7 +17,8 @@ export type Member = {
   /** Set when an admin removed this former member from the list. Their records stay. */
   hiddenAt: string | null;
   displayName: string | null;
-  avatarPath: string | null;
+  /** A link valid for an hour, or null without a photo. */
+  avatarUrl: string | null;
 };
 
 /** Everyone who belongs or belonged to the apartment, in the order they joined. */
@@ -25,15 +27,22 @@ export async function listMembers(apartmentId: string): Promise<Member[]> {
     .prepare(
       `select m.id as membershipId, m.user_id as userId, m.role, m.can_add_expense,
          m.joined_at as joinedAt, m.left_at as leftAt, m.left_reason as leftReason,
-         m.hidden_at as hiddenAt, u.name as displayName, u.avatarPath as avatarPath
+         m.hidden_at as hiddenAt, u.name as displayName, u.avatarPath as storageKey
        from apartment_members m join "user" u on u.id = m.user_id
        where m.apartment_id = ?
        order by m.joined_at`,
     )
     .bind(apartmentId)
-    .all<Omit<Member, 'canAddExpense'> & { can_add_expense: number }>();
-  return results.map(({ can_add_expense, ...member }) => ({
+    .all<
+      Omit<Member, 'canAddExpense' | 'avatarUrl'> & {
+        can_add_expense: number;
+        storageKey: string | null;
+      }
+    >();
+  const signed = await withUrls(results);
+  return signed.map(({ can_add_expense, url, ...member }) => ({
     ...member,
+    avatarUrl: url,
     canAddExpense: can_add_expense === 1,
   }));
 }

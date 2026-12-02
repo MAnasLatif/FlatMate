@@ -1,4 +1,5 @@
 import type { Membership } from '../authz/membership.ts';
+import { withUrls } from '../files/storage.ts';
 import { db } from '../lib/db.ts';
 import { AppError } from '../lib/errors.ts';
 import { addMonths, monthStart, todayIn } from '../lib/time.ts';
@@ -39,7 +40,7 @@ export type ExpenseDetail = {
     details: unknown;
     createdAt: string;
   }[];
-  attachments: { id: string; createdAt: string }[];
+  attachments: { id: string; createdAt: string; url: string | null }[];
 };
 
 /** The most history entries shown for one expense. */
@@ -88,7 +89,7 @@ export async function expenseDetail(expenseId: string, me: string): Promise<Expe
       .bind(expenseId, EXPENSE_HISTORY_LIMIT),
     database
       .prepare(
-        `select id, created_at as createdAt from expense_attachments
+        `select id, created_at as createdAt, storage_path as storageKey from expense_attachments
          where expense_id = ? order by created_at`,
       )
       .bind(expenseId),
@@ -120,7 +121,9 @@ export async function expenseDetail(expenseId: string, me: string): Promise<Expe
       ...(event as unknown as ExpenseDetail['history'][number]),
       details: JSON.parse(event.details) as unknown,
     })),
-    attachments: (attachments?.results ?? []) as ExpenseDetail['attachments'],
+    attachments: await withUrls(
+      (attachments?.results ?? []) as { id: string; createdAt: string; storageKey: string }[],
+    ),
   };
 }
 

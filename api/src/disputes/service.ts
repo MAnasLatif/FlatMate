@@ -9,6 +9,7 @@ import {
   revisionStatements,
   type ExpenseRow,
 } from '../expenses/service.ts';
+import { withUrls } from '../files/storage.ts';
 import { adjustmentWrite } from '../ledger/adjustments.ts';
 import { db, type Statement } from '../lib/db.ts';
 import { AppError } from '../lib/errors.ts';
@@ -567,7 +568,7 @@ export type DisputeDetail = {
     details: unknown;
     createdAt: string;
   }[];
-  evidence: { id: string; uploadedBy: string; createdAt: string }[];
+  evidence: { id: string; uploadedBy: string; createdAt: string; url: string | null }[];
 };
 
 export async function disputeDetail(userId: string, disputeId: string): Promise<DisputeDetail> {
@@ -586,7 +587,7 @@ export async function disputeDetail(userId: string, disputeId: string): Promise<
       .bind(disputeId),
     database
       .prepare(
-        `select id, uploaded_by as uploadedBy, created_at as createdAt
+        `select id, uploaded_by as uploadedBy, created_at as createdAt, storage_path as storageKey
          from dispute_attachments where dispute_id = ? order by created_at`,
       )
       .bind(disputeId),
@@ -596,6 +597,13 @@ export async function disputeDetail(userId: string, disputeId: string): Promise<
     events: (
       (events?.results ?? []) as (DisputeDetail['events'][number] & { details: string })[]
     ).map((event) => ({ ...event, details: JSON.parse(event.details) as unknown })),
-    evidence: (evidence?.results ?? []) as DisputeDetail['evidence'],
+    evidence: await withUrls(
+      (evidence?.results ?? []) as {
+        id: string;
+        uploadedBy: string;
+        createdAt: string;
+        storageKey: string;
+      }[],
+    ),
   };
 }
