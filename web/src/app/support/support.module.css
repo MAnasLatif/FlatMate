@@ -1,0 +1,50 @@
+.faqs {
+  display: grid;
+  border-top: 1px solid var(--rule);
+}
+
+.faq {
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  min-height: 56px;
+  padding-block: calc(var(--u) * 1.5);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The marker is a station: open, it fills like a stop you have reached. */
+.faq summary::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 4px solid var(--ink);
+  background: var(--ground);
+  transition: background-color 200ms var(--ease-out);
+}
+
+.faq[open] summary::after {
+  background: var(--ink);
+}
+
+.faq summary:hover {
+  color: var(--blue-ink);
+}
+
+.answer {
+  padding-bottom: calc(var(--u) * 2.5);
+  color: var(--ink-2);
+}

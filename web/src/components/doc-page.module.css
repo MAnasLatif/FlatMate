@@ -1,0 +1,164 @@
+.page {
+  padding-block: calc(var(--u) * 8) 0;
+}
+
+.head {
+  display: grid;
+  gap: calc(var(--u) * 2.5);
+  padding-bottom: calc(var(--u) * 6);
+  margin-bottom: calc(var(--u) * 6);
+  border-bottom: 1px solid var(--rule);
+}
+
+.title {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  letter-spacing: -0.03em;
+  max-width: 18ch;
+}
+
+.lead {
+  max-width: 60ch;
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+}
+
+.updated {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: calc(var(--u) * 8);
+  align-items: start;
+}
+
+/* Contents: the section names as stations on a line. */
+.toc {
+  position: sticky;
+  top: calc(var(--u) * 12);
+}
+
+.toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 calc(var(--u) * 3.5);
+  position: relative;
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.toc ol::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+
+.toc li {
+  position: relative;
+}
+
+.toc li::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--u) * -3.5);
+  top: 5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ground);
+  border: 3px solid var(--ink);
+}
+
+.toc a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.article {
+  max-width: var(--measure);
+  display: grid;
+  gap: calc(var(--u) * 7);
+}
+
+.section {
+  display: grid;
+  gap: calc(var(--u) * 2);
+}
+
+.section h2 {
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  letter-spacing: -0.02em;
+}
+
+.section h3 {
+  font-size: 1.1875rem;
+  letter-spacing: -0.01em;
+  margin-top: calc(var(--u) * 1);
+}
+
+.section ul,
+.section ol {
+  margin: 0;
+  padding-left: 1.3em;
+  display: grid;
+  gap: calc(var(--u) * 1);
+}
+
+.section li::marker {
+  color: var(--ink-2);
+}
+
+.section strong {
+  font-weight: 700;
+}
+
+.section a {
+  color: var(--blue-ink);
+  font-weight: 600;
+}
+
+.section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.96875rem;
+}
+
+.section th,
+.section td {
+  text-align: left;
+  vertical-align: top;
+  padding: calc(var(--u) * 1.25) calc(var(--u) * 1.5) calc(var(--u) * 1.25) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.section th {
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: calc(var(--u) * 5);
+  }
+  .toc {
+    position: static;
+    padding: calc(var(--u) * 2.5);
+    border-radius: var(--radius);
+    background: var(--ground-2);
+  }
+}
