@@ -37,11 +37,41 @@ const one = (userId: unknown, recordId: unknown) => ({
 
 const detail = (event: AuditEvent, key: string) => event.details?.[key] ?? null;
 
+/** Everyone on an expense who is still a member: author, sharers, payers, collector. */
+const EXPENSE_PEOPLE = `select p.user_id, ? as record_id from (
+    select created_by as user_id from expenses where id = ?
+    union select user_id from expense_splits where expense_id = ?
+    union select user_id from expense_payers where expense_id = ?
+    union select collector_id from expenses where id = ? and collector_id is not null
+  ) p
+  where p.user_id in (select user_id from apartment_members where apartment_id = ? and left_at is null)`;
+
+const expensePeople = (event: AuditEvent, recordId: unknown) => ({
+  sql: EXPENSE_PEOPLE,
+  params: [recordId, ...Array(4).fill(event.entityId), event.apartmentId],
+});
+
 /** The notifications an event causes (SRS section 8). Extended as each module lands. */
 function recipients(event: AuditEvent): Recipients[] {
   const type = `${event.entityType}.${event.action}`;
   const { apartmentId, entityId } = event;
   switch (type) {
+    case 'expense.created':
+    case 'expense.edited':
+    case 'expense.voided':
+    case 'expense.bill_paid':
+      return [{ type, recordType: 'expense', ...expensePeople(event, entityId) }];
+    case 'expense.dispute_raised':
+    case 'expense.dispute_accepted':
+    case 'expense.dispute_rejected':
+    case 'expense.dispute_decided':
+    case 'expense.dispute_withdrawn':
+      return [
+        { type, recordType: 'dispute', ...expensePeople(event, detail(event, 'dispute_id')) },
+      ];
+    case 'expense.collector_set':
+      // The person asked to pay the bill, unless they set it themselves.
+      return [{ type, recordType: 'expense', ...one(detail(event, 'collector_id'), entityId) }];
     case 'member.joined':
     case 'member.left':
     case 'member.removed': {

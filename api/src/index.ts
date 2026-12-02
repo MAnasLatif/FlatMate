@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 
 import { apartmentRoutes } from './apartments/routes.ts';
 import { auth } from './auth/auth.ts';
+import { apartmentExpenseRoutes, expenseRoutes } from './expenses/routes.ts';
 import { requireUser } from './http/app.ts';
 import { apartmentJoinRoutes, joinRoutes, myJoinRoutes } from './joining/routes.ts';
 import { AppError, fromDatabaseError } from './lib/errors.ts';
@@ -26,6 +27,8 @@ const app = new Hono()
   .route('/v1/apartments', apartmentRoutes)
   .route('/v1/apartments/:apartmentId', memberRoutes)
   .route('/v1/apartments/:apartmentId', apartmentJoinRoutes)
+  .route('/v1/apartments/:apartmentId', apartmentExpenseRoutes)
+  .route('/v1/expenses', expenseRoutes)
   .route('/v1/join', joinRoutes)
   .route('/v1/me', myJoinRoutes)
   .route('/v1/me', myRejoinRoutes);
