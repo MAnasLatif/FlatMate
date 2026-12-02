@@ -131,6 +131,24 @@ function recipients(event: AuditEvent): Recipients[] {
           params: [entityId, apartmentId],
         },
       ];
+    case 'deposit.recorded':
+    case 'deposit.share_taken_over':
+    case 'deposit.share_refunded':
+    case 'deposit.returned':
+    case 'deposit.undone': {
+      const actionId = detail(event, 'action_id');
+      // Everyone whose share or debts the action touched.
+      return [
+        {
+          type,
+          recordType: 'deposit',
+          sql: `select user_id, ? as record_id from deposit_entries where action_id = ?
+            union select debtor_id, ? from adjustments where deposit_action_id = ?
+            union select creditor_id, ? from adjustments where deposit_action_id = ?`,
+          params: [entityId, actionId, entityId, actionId, entityId, actionId],
+        },
+      ];
+    }
     case 'member.joined':
     case 'member.left':
     case 'member.removed': {
