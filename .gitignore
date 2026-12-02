@@ -28,7 +28,7 @@ web-build/
 next-env.d.ts
 .vercel/
 
-# Supabase local state
+# Local state of the old Supabase CLI, which may still sit in a checkout
 supabase/.temp/
 supabase/.branches/
 
