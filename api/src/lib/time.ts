@@ -79,3 +79,45 @@ export function periodContaining(
 
 /** A UTC ISO timestamp, as stored in D1. */
 export const nowIso = (now: Date = new Date()): string => now.toISOString();
+
+/** How far `timezone` is ahead of UTC at `instant`, in milliseconds. */
+function offsetMs(instant: number, timezone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(new Date(instant));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const local = Date.UTC(
+    part('year'),
+    part('month') - 1,
+    part('day'),
+    part('hour'),
+    part('minute'),
+    part('second'),
+  );
+  return local - Math.floor(instant / 1000) * 1000;
+}
+
+/** The instant `date` begins in `timezone`. */
+export function midnightIn(date: IsoDate, timezone: string): Date {
+  const wall = toUtc(date).getTime();
+  // Twice, so a daylight-saving change between the guess and the answer is caught.
+  const first = wall - offsetMs(wall, timezone);
+  return new Date(wall - offsetMs(first, timezone));
+}
+
+/**
+ * When an objection window opened at `from` closes: `days` later, moved on to
+ * the next local midnight, so a window always ends at the end of a day in the
+ * apartment (SRS FR-05.1).
+ */
+export function windowClosesAt(from: Date, days: number, timezone: string): string {
+  const end = new Date(from.getTime() + days * 86_400_000 - 1);
+  return midnightIn(addDays(todayIn(timezone, end), 1), timezone).toISOString();
+}

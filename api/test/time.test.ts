@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addMonths,
+  midnightIn,
+  windowClosesAt,
   nextSettlementDate,
   periodContaining,
   previousSettlementDate,
@@ -40,5 +42,25 @@ describe('apartment time', () => {
     const instant = new Date('2026-12-31T20:30:00Z');
     expect(todayIn('Asia/Karachi', instant)).toBe('2027-01-01');
     expect(todayIn('America/New_York', instant)).toBe('2026-12-31');
+  });
+});
+
+describe('windowClosesAt', () => {
+  it('closes at the next local midnight', () => {
+    // 10:00 in Karachi (UTC+5) on 1 March, 7 days: midnight starting 9 March there.
+    expect(windowClosesAt(new Date('2026-03-01T05:00:00Z'), 7, 'Asia/Karachi')).toBe(
+      '2026-03-08T19:00:00.000Z',
+    );
+    // Exactly midnight stays.
+    expect(windowClosesAt(new Date('2026-03-01T19:00:00Z'), 1, 'Asia/Karachi')).toBe(
+      '2026-03-02T19:00:00.000Z',
+    );
+    // Across a daylight-saving change in London.
+    expect(midnightIn('2026-03-30', 'Europe/London').toISOString()).toBe(
+      '2026-03-29T23:00:00.000Z',
+    );
+    expect(midnightIn('2026-03-29', 'Europe/London').toISOString()).toBe(
+      '2026-03-29T00:00:00.000Z',
+    );
   });
 });
