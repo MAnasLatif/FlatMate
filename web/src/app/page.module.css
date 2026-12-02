@@ -376,7 +376,8 @@
   justify-self: start;
   padding: calc(var(--u) * 0.75) calc(var(--u) * 2) calc(var(--u) * 0.5);
   border-radius: 999px;
-  background: var(--line-color);
+  /* The darker -ink shade keeps the panel's text at 4.5:1 in both themes. */
+  background: var(--line-ink);
   color: var(--on-line);
   font-size: 1.125rem;
   letter-spacing: -0.01em;

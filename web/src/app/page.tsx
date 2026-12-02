@@ -208,7 +208,10 @@ export default function HomePage() {
             <div
               key={line.name}
               className={styles.lineGuide}
-              style={{ ['--line-color' as string]: `var(--${line.color})` }}
+              style={{
+                ['--line-color' as string]: `var(--${line.color})`,
+                ['--line-ink' as string]: `var(--${line.color}-ink)`,
+              }}
             >
               <h3 className={styles.lineName}>{line.name}</h3>
               <ol className={styles.lineStops}>
