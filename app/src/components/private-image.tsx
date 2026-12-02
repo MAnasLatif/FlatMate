@@ -1,40 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable } from 'react-native';
 
-import { userErrorMessage } from '@/lib/errors';
 import { useIsOnline } from '@/lib/network';
-import {
-  createSignedImageUrl,
-  type PrivateImageBucket,
-  SIGNED_URL_STALE_TIME_MS,
-} from '@/lib/private-images';
 
 import { LoadError, PendingSkeleton } from './query-states';
 
-/** A temporary link to a private photo, refreshed before it expires. */
-function useSignedImageUrl(bucket: PrivateImageBucket, path: string) {
-  return useQuery({
-    queryKey: ['signed-image-url', bucket, path],
-    queryFn: () => createSignedImageUrl(bucket, path),
-    staleTime: SIGNED_URL_STALE_TIME_MS,
-  });
-}
+/**
+ * Private photos come with a link the API signed for an hour; the record that
+ * lists a photo brings a fresh one each time it loads.
+ */
 
 /** A small square of a private photo that opens it. */
 export function PrivateImageThumbnail({
-  bucket,
-  path,
+  url,
   label,
   onPress,
 }: {
-  bucket: PrivateImageBucket;
-  path: string;
+  url: string | null;
   label: string;
   onPress: () => void;
 }) {
-  const url = useSignedImageUrl(bucket, path);
   return (
     <Pressable
       onPress={onPress}
@@ -42,27 +28,27 @@ export function PrivateImageThumbnail({
       accessibilityLabel={label}
       className="size-24 overflow-hidden rounded-xl bg-default"
     >
-      {url.data ? (
-        <Image source={{ uri: url.data }} style={{ flex: 1 }} contentFit="cover" />
-      ) : url.isPending ? (
+      {url ? (
+        <Image source={{ uri: url }} style={{ flex: 1 }} contentFit="cover" />
+      ) : (
         <PendingSkeleton
           className="flex-1"
           accessibilityLabel="Loading photo"
           offlineText="Offline"
         />
-      ) : null}
+      )}
     </Pressable>
   );
 }
 
 /** One private photo at full size, fitted to the space it is given. */
-export function PrivateImageView({ bucket, path }: { bucket: PrivateImageBucket; path: string }) {
-  const url = useSignedImageUrl(bucket, path);
+export function PrivateImageView({ url }: { url: string }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const isOnline = useIsOnline();
 
-  // Signed links are never saved, so offline a photo cannot be fetched.
-  if (url.isPending || (!isOnline && (url.error || imageFailed))) {
+  // Links are never saved, so offline a photo cannot be fetched.
+  if (!isOnline && imageFailed) {
     return (
       <PendingSkeleton
         className="flex-1 rounded-xl"
@@ -71,20 +57,21 @@ export function PrivateImageView({ bucket, path }: { bucket: PrivateImageBucket;
       />
     );
   }
-  if (url.error || imageFailed) {
+  if (imageFailed) {
     return (
       <LoadError
-        message={userErrorMessage(url.error, 'Could not show the photo.')}
+        message="Could not show the photo."
         onRetry={() => {
           setImageFailed(false);
-          void url.refetch();
+          setAttempt((count) => count + 1);
         }}
       />
     );
   }
   return (
     <Image
-      source={{ uri: url.data }}
+      key={attempt}
+      source={{ uri: url }}
       style={{ flex: 1 }}
       contentFit="contain"
       accessibilityLabel="Photo"

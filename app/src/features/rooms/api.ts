@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 /**
  * The flat's rooms and who lived in each when (FR-10.6). A room's weight
@@ -34,110 +34,70 @@ export type RoomShare = {
   included: boolean;
 };
 
+/** Every room, archived ones too, and every stay, newest first. */
 export async function fetchRooms(apartmentId: string): Promise<RoomsData> {
-  const [rooms, occupancies] = await Promise.all([
-    supabase
-      .from('rooms')
-      .select('id, name, weight, archived_at')
-      .eq('apartment_id', apartmentId)
-      .order('name', { ascending: true }),
-    supabase
-      .from('room_occupancies')
-      .select('id, room_id, user_id, starts_on, ends_on')
-      .eq('apartment_id', apartmentId)
-      .order('starts_on', { ascending: false }),
-  ]);
-  if (rooms.error) throw rooms.error;
-  if (occupancies.error) throw occupancies.error;
-  return {
-    rooms: rooms.data.map((row) => ({
-      id: row.id,
-      name: row.name,
-      weight: row.weight,
-      archivedAt: row.archived_at,
-    })),
-    occupancies: occupancies.data.map((row) => ({
-      id: row.id,
-      roomId: row.room_id,
-      userId: row.user_id,
-      startsOn: row.starts_on,
-      endsOn: row.ends_on,
-    })),
-  };
+  return api<RoomsData>('GET', `/v1/apartments/${apartmentId}/rooms`);
 }
 
-/** Adds a room (no roomId) or renames it and changes its weight. */
+/** Adds a room (no roomId) or renames and reweighs one. Returns its id. Admins only. */
 export async function saveRoom(
   apartmentId: string,
   input: { name: string; weight: number },
   options: { roomId?: string; requestId?: string },
 ): Promise<string> {
-  const { data, error } = await supabase.rpc('save_room', {
-    p_apartment_id: apartmentId,
-    p_name: input.name,
-    p_weight: input.weight,
-    p_room_id: options.roomId,
-    p_request_id: options.requestId,
+  const { id } = await api<{ id: string }>('POST', `/v1/apartments/${apartmentId}/rooms`, {
+    body: { ...input, roomId: options.roomId ?? null, clientRequestId: options.requestId ?? null },
   });
-  if (error) throw error;
-  return data;
+  return id;
 }
 
-export async function archiveRoom(roomId: string): Promise<void> {
-  const { error } = await supabase.rpc('archive_room', { p_room_id: roomId });
-  if (error) throw error;
+/** Stops using a room nobody lives in now. */
+export async function archiveRoom(apartmentId: string, roomId: string): Promise<void> {
+  await api('DELETE', `/v1/apartments/${apartmentId}/rooms/${roomId}`);
 }
 
+/** Someone lives in a room from a date, until another or for now. */
 export async function addRoomOccupant(input: {
+  apartmentId: string;
   roomId: string;
   userId: string;
   startsOn: string;
   endsOn: string | null;
 }): Promise<string> {
-  const { data, error } = await supabase.rpc('add_room_occupant', {
-    p_room_id: input.roomId,
-    p_user_id: input.userId,
-    p_starts_on: input.startsOn,
-    p_ends_on: input.endsOn ?? undefined,
-  });
-  if (error) throw error;
-  return data;
+  const { id } = await api<{ id: string }>(
+    'POST',
+    `/v1/apartments/${input.apartmentId}/rooms/${input.roomId}/occupants`,
+    { body: { userId: input.userId, startsOn: input.startsOn, endsOn: input.endsOn } },
+  );
+  return id;
 }
 
 export async function endRoomOccupancy(input: {
+  apartmentId: string;
   occupancyId: string;
   endsOn: string;
 }): Promise<void> {
-  const { error } = await supabase.rpc('end_room_occupancy', {
-    p_occupancy_id: input.occupancyId,
-    p_ends_on: input.endsOn,
+  await api('POST', `/v1/apartments/${input.apartmentId}/occupancies/${input.occupancyId}/end`, {
+    body: { endsOn: input.endsOn },
   });
-  if (error) throw error;
 }
 
-export async function removeRoomOccupancy(occupancyId: string): Promise<void> {
-  const { error } = await supabase.rpc('remove_room_occupancy', { p_occupancy_id: occupancyId });
-  if (error) throw error;
+/** Removes a stay entered by mistake. */
+export async function removeRoomOccupancy(apartmentId: string, occupancyId: string): Promise<void> {
+  await api('DELETE', `/v1/apartments/${apartmentId}/occupancies/${occupancyId}`);
 }
 
-/** Works out a bill for the days `from` to `to` (both included), split by room. */
+/** How a bill for the period would split by room and days lived. */
 export async function fetchRoomSplit(
   apartmentId: string,
   amountMinor: number,
   from: string,
   to: string,
 ): Promise<RoomShare[]> {
-  const { data, error } = await supabase.rpc('get_room_split', {
-    p_apartment_id: apartmentId,
-    p_amount_minor: amountMinor,
-    p_from: from,
-    p_to: to,
-  });
-  if (error) throw error;
-  return data.map((row) => ({
-    userId: row.user_id,
-    amountMinor: row.amount_minor,
-    days: row.days,
-    included: row.included,
-  }));
+  const { shares } = await api<{ shares: RoomShare[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/room-split`,
+    { query: { amountMinor, from, to } },
+  );
+  return shares;
 }

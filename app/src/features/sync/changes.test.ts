@@ -7,7 +7,7 @@ import {
   userTopicKeys,
 } from './changes';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ useLocalSearchParams: jest.fn() }));
 
 const apartmentId = 'apartment-1';

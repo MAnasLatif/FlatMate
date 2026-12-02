@@ -1,5 +1,8 @@
 import 'react-native-gesture-handler/jestSetup';
 
+// The API the app talks to; tests mock every request, so it is never reached.
+process.env.EXPO_PUBLIC_API_URL = 'https://api.flatmate.test';
+
 // expo-sqlite is a native module, and it imports expo-asset from inside the
 // expo package, where Metro finds it and Jest does not. Its key-value store is
 // replaced by an in-memory one; tests of the saved cache pass their own store.

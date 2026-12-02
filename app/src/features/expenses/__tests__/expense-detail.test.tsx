@@ -19,7 +19,7 @@ import {
 import { ExpenseDetailView } from '../components/expense-detail';
 import { RecordPayment } from '../components/record-payment';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -56,7 +56,7 @@ function member(userId: string, displayName: string, leftAt: string | null = nul
     leftReason: leftAt ? 'left' : null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

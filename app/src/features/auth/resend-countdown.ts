@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** How long to wait before asking for another email code. Supabase limits resends too. */
+/** How long to wait before asking for another email code. The API limits resends too. */
 export const RESEND_COOLDOWN_SECONDS = 60;
 
 /** "0:59", "1:00". */

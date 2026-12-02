@@ -7,7 +7,7 @@ import { type Budget, fetchBudgets, removeBudget, setBudget } from '../api';
 import { BudgetProgress } from '../components/budget-progress';
 import { BudgetSettings } from '../components/budget-settings';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('@/features/apartments/api', () => ({
   ...jest.requireActual('@/features/apartments/api'),
   fetchCategories: jest.fn(),

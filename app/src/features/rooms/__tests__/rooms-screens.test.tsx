@@ -31,7 +31,7 @@ const WALI = '44444444-4444-4444-4444-444444444444';
 const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 let mockCurrentUser = ANAS;
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -78,7 +78,7 @@ function member(userId: string, displayName: string, role: Member['role'] = 'mem
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 
@@ -149,6 +149,7 @@ it('lets an admin record who moved in and who moved out', async () => {
   await user.press(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(jest.mocked(endRoomOccupancy).mock.calls[0]?.[0]).toEqual({
+      apartmentId: APARTMENT,
       occupancyId: 'zubair-small',
       endsOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     }),

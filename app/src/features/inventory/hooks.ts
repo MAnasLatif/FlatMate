@@ -35,14 +35,14 @@ export function useInventory(apartmentId: string, enabled = true) {
 export function useItemCosts(apartmentId: string, itemId: string) {
   return useQuery({
     queryKey: inventoryKeys.costs(apartmentId, itemId),
-    queryFn: () => fetchItemCosts(itemId),
+    queryFn: () => fetchItemCosts(apartmentId, itemId),
   });
 }
 
 export function useExpenseItemLink(apartmentId: string, expenseId: string) {
   return useQuery({
     queryKey: inventoryKeys.expenseLink(apartmentId, expenseId),
-    queryFn: () => fetchExpenseItemLink(expenseId),
+    queryFn: () => fetchExpenseItemLink(apartmentId, expenseId),
   });
 }
 
@@ -65,15 +65,25 @@ export function useSaveInventoryItem(apartmentId: string) {
 
 export function useRemoveInventoryItem(apartmentId: string) {
   const refresh = useRefreshInventory(apartmentId);
-  return useMutation({ mutationFn: removeInventoryItem, onSettled: refresh });
+  return useMutation({
+    mutationFn: (itemId: string) => removeInventoryItem(apartmentId, itemId),
+    onSettled: refresh,
+  });
 }
 
 export function useLinkInventoryCost(apartmentId: string) {
   const refresh = useRefreshInventory(apartmentId);
-  return useMutation({ mutationFn: linkInventoryCost, onSettled: refresh });
+  return useMutation({
+    mutationFn: (input: Omit<Parameters<typeof linkInventoryCost>[0], 'apartmentId'>) =>
+      linkInventoryCost({ apartmentId, ...input }),
+    onSettled: refresh,
+  });
 }
 
 export function useUnlinkInventoryCost(apartmentId: string) {
   const refresh = useRefreshInventory(apartmentId);
-  return useMutation({ mutationFn: unlinkInventoryCost, onSettled: refresh });
+  return useMutation({
+    mutationFn: (expenseId: string) => unlinkInventoryCost(apartmentId, expenseId),
+    onSettled: refresh,
+  });
 }

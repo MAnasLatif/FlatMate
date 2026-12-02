@@ -1,87 +1,116 @@
+import { api } from '@/lib/api';
+
 import {
-  confirmEmailChangeCode,
+  AuthError,
+  changePassword,
+  confirmEmailChange,
   requestEmailChange,
   resendConfirmationCode,
-  resendEmailChangeCodes,
+  resetPasswordWithCode,
   signUpWithEmail,
 } from '../api';
 
-const mockSignUp = jest.fn(async (..._args: unknown[]) => ({
-  data: { session: null },
-  error: null,
-}));
-const mockResend = jest.fn(async (..._args: unknown[]) => ({ error: null }));
-const mockUpdateUser = jest.fn(async (..._args: unknown[]) => ({
-  data: { user: null },
-  error: null as Error | null,
-}));
-const mockVerifyOtp = jest.fn(async (..._args: unknown[]) => ({
-  data: { user: null, session: null },
-  error: null as Error | null,
-}));
+const ok = <T>(data: T) => ({ data, error: null });
 
-jest.mock('@/lib/supabase', () => ({
-  supabase: {
-    auth: {
-      signUp: (...args: unknown[]) => mockSignUp(...args),
-      resend: (...args: unknown[]) => mockResend(...args),
-      updateUser: (...args: unknown[]) => mockUpdateUser(...args),
-      verifyOtp: (...args: unknown[]) => mockVerifyOtp(...args),
-    },
+const mockClient = {
+  signUp: { email: jest.fn(async (..._args: unknown[]) => ok({ token: null })) },
+  signIn: { email: jest.fn(async (..._args: unknown[]) => ok({ token: 't' })) },
+  emailOtp: {
+    sendVerificationOtp: jest.fn(async (..._args: unknown[]) => ok({ success: true })),
+    resetPassword: jest.fn(async (..._args: unknown[]) => ok({ success: true })),
   },
-}));
-jest.mock('expo-linking', () => ({ createURL: (path: string) => `flatmate://${path}` }));
+  changePassword: jest.fn(async (..._args: unknown[]) => ok({})),
+};
 
-describe('confirmation emails', () => {
-  it('send their link back to the app when signing up', async () => {
-    await signUpWithEmail({
+jest.mock('@/lib/auth-client', () => ({
+  authClient: {
+    signUp: { email: (...args: unknown[]) => mockClient.signUp.email(...args) },
+    signIn: { email: (...args: unknown[]) => mockClient.signIn.email(...args) },
+    emailOtp: {
+      sendVerificationOtp: (...args: unknown[]) => mockClient.emailOtp.sendVerificationOtp(...args),
+      resetPassword: (...args: unknown[]) => mockClient.emailOtp.resetPassword(...args),
+    },
+    changePassword: (...args: unknown[]) => mockClient.changePassword(...args),
+  },
+  sessionCookie: async () => '',
+}));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  api: jest.fn(async () => undefined),
+}));
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('signing up', () => {
+  it('sends the name and waits for the code when there is no session yet', async () => {
+    const result = await signUpWithEmail({
       displayName: 'Anas',
       email: 'anas@example.test',
       password: 'secret123',
     });
-    expect(mockSignUp).toHaveBeenCalledWith(
-      expect.objectContaining({
-        options: { data: { display_name: 'Anas' }, emailRedirectTo: 'flatmate://auth/callback' },
-      }),
-    );
+    expect(mockClient.signUp.email).toHaveBeenCalledWith({
+      name: 'Anas',
+      email: 'anas@example.test',
+      password: 'secret123',
+    });
+    expect(result).toEqual({ needsEmailConfirmation: true });
   });
 
-  it('and when sending a new one', async () => {
+  it('sends a new confirmation code', async () => {
     await resendConfirmationCode('anas@example.test');
-    expect(mockResend).toHaveBeenCalledWith({
-      type: 'signup',
+    expect(mockClient.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({
       email: 'anas@example.test',
-      options: { emailRedirectTo: 'flatmate://auth/callback' },
+      type: 'email-verification',
+    });
+  });
+
+  it('turns a refusal into an error with its code', async () => {
+    mockClient.signUp.email.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'USER_ALREADY_EXISTS', status: 422 },
+    } as never);
+    await expect(
+      signUpWithEmail({ displayName: 'A', email: 'a@example.test', password: 'secret123' }),
+    ).rejects.toEqual(new AuthError('USER_ALREADY_EXISTS', 422));
+  });
+});
+
+describe('passwords', () => {
+  it('resets with the code, then signs in with the new password', async () => {
+    await resetPasswordWithCode('anas@example.test', '123456', 'new-secret-1');
+    expect(mockClient.emailOtp.resetPassword).toHaveBeenCalledWith({
+      email: 'anas@example.test',
+      otp: '123456',
+      password: 'new-secret-1',
+    });
+    expect(mockClient.signIn.email).toHaveBeenCalledWith({
+      email: 'anas@example.test',
+      password: 'new-secret-1',
+    });
+  });
+
+  it('changes the password with the current one, ending other sessions', async () => {
+    await changePassword('old-secret', 'new-secret-1');
+    expect(mockClient.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'old-secret',
+      newPassword: 'new-secret-1',
+      revokeOtherSessions: true,
     });
   });
 });
 
 describe('changing email', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('asks Supabase to change the email', async () => {
+  it('asks the API to send codes to both addresses', async () => {
     await requestEmailChange('new@example.test');
-    expect(mockUpdateUser).toHaveBeenCalledWith({ email: 'new@example.test' });
-  });
-
-  it('resends by asking for the change again, since auth.resend sends nothing for it', async () => {
-    await resendEmailChangeCodes('new@example.test');
-    expect(mockUpdateUser).toHaveBeenCalledWith({ email: 'new@example.test' });
-    expect(mockResend).not.toHaveBeenCalled();
-  });
-
-  it('confirms a code with the address it was sent to', async () => {
-    await confirmEmailChangeCode('old@example.test', '123456');
-    expect(mockVerifyOtp).toHaveBeenCalledWith({
-      email: 'old@example.test',
-      token: '123456',
-      type: 'email_change',
+    expect(api).toHaveBeenCalledWith('POST', '/v1/me/email-change', {
+      body: { newEmail: 'new@example.test' },
     });
   });
 
-  it('throws what Supabase rejects', async () => {
-    const rejected = new Error('rejected');
-    mockUpdateUser.mockResolvedValueOnce({ data: { user: null }, error: rejected });
-    await expect(requestEmailChange('new@example.test')).rejects.toBe(rejected);
+  it('confirms both codes together', async () => {
+    await confirmEmailChange('new@example.test', { current: '111111', new: '222222' });
+    expect(api).toHaveBeenCalledWith('POST', '/v1/me/email-change/confirm', {
+      body: { newEmail: 'new@example.test', currentCode: '111111', newCode: '222222' },
+    });
   });
 });

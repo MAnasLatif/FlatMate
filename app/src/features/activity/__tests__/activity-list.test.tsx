@@ -16,7 +16,7 @@ const ANAS = '11111111-1111-1111-1111-111111111111';
 const ZUBAIR = '22222222-2222-2222-2222-222222222222';
 const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -57,7 +57,7 @@ function member(userId: string, displayName: string): Member {
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

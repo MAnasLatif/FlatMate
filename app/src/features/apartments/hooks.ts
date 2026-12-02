@@ -64,7 +64,7 @@ export function useMyApartments() {
   const userId = useCurrentUserId();
   return useQuery({
     queryKey: apartmentKeys.mine(userId),
-    queryFn: () => fetchMyApartments(userId),
+    queryFn: () => fetchMyApartments(),
   });
 }
 
@@ -154,7 +154,7 @@ export function useDecideJoinRequest(apartmentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { requestId: string; approve: boolean }) =>
-      decideJoinRequest(input.requestId, input.approve),
+      decideJoinRequest(apartmentId, input.requestId, input.approve),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: apartmentKeys.joinRequests(apartmentId) }),
@@ -247,7 +247,10 @@ export function useFormerMemberActions(apartmentId: string) {
     mutationFn: (userId: string) => inviteBack(apartmentId, userId),
     onSuccess: refresh,
   });
-  const cancelInvite = useMutation({ mutationFn: cancelRejoinInvite, onSuccess: refresh });
+  const cancelInvite = useMutation({
+    mutationFn: (inviteId: string) => cancelRejoinInvite(apartmentId, inviteId),
+    onSuccess: refresh,
+  });
   const hide = useMutation({
     mutationFn: (userId: string) => hideFormerMember(apartmentId, userId),
     onSuccess: refresh,
@@ -325,9 +328,12 @@ export function useCategoryActions(apartmentId: string) {
   });
   const rename = useMutation({
     mutationFn: (input: { categoryId: string; name: string }) =>
-      renameCategory(input.categoryId, input.name),
+      renameCategory(apartmentId, input.categoryId, input.name),
     onSuccess: refresh,
   });
-  const archive = useMutation({ mutationFn: archiveCategory, onSuccess: refresh });
+  const archive = useMutation({
+    mutationFn: (categoryId: string) => archiveCategory(apartmentId, categoryId),
+    onSuccess: refresh,
+  });
   return { add, rename, archive };
 }

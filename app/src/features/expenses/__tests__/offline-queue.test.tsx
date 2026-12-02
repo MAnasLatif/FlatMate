@@ -26,7 +26,7 @@ const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const QUEUED = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 let mockOnline = true;
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -98,7 +98,7 @@ function member(userId: string, displayName: string): Member {
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

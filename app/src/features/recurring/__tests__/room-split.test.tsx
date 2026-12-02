@@ -24,7 +24,7 @@ const FLAT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ME = '11111111-1111-1111-1111-111111111111';
 const ZUBAIR = '22222222-2222-2222-2222-222222222222';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -74,7 +74,7 @@ function member(userId: string, displayName: string, role: Member['role']): Memb
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 
@@ -156,7 +156,7 @@ it('enters a bill split by room, which the server shares for the month before', 
   await user.press(screen.getByRole('button', { name: 'Charge the bill' }));
 
   await waitFor(() =>
-    expect(jest.mocked(postBill).mock.calls[0]?.[1]).toMatchObject({
+    expect(jest.mocked(postBill).mock.calls[0]?.[2]).toMatchObject({
       amountMinor: 10_000,
       splitMethod: 'room',
       participants: [],

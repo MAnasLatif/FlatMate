@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button } from 'heroui-native';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 import type { z } from 'zod';
@@ -11,7 +11,7 @@ import { FormAlert } from '@/components/form/form-alert';
 import { PasswordField } from '@/components/form/password-field';
 import { OnlineButton } from '@/components/online-button';
 import { Screen } from '@/components/screen';
-import { updatePassword, verifyPasswordResetCode } from '@/features/auth/api';
+import { resetPasswordWithCode } from '@/features/auth/api';
 import { AuthFooterLink } from '@/features/auth/components/auth-footer-link';
 import { AuthHeader } from '@/features/auth/components/auth-header';
 import { EmailCodeField } from '@/features/auth/components/email-code-field';
@@ -26,9 +26,6 @@ type FormOutput = z.output<typeof resetPasswordSchema>;
 export default function ResetPasswordScreen() {
   const { email } = useLocalSearchParams<{ email?: string }>();
   const { setNavigationHeld } = useSession();
-  // A reset code can be used only once. After it is accepted, a retry only
-  // sets the password again.
-  const codeAccepted = useRef(false);
 
   // The previous screen has just sent a code.
   const countdown = useResendCountdown(true);
@@ -37,26 +34,17 @@ export default function ResetPasswordScreen() {
     defaultValues: { code: '', password: '' },
   });
 
-  // Accepting the code signs the user in. Hold the switch to the app until
-  // the new password is saved, and release it if the user leaves.
+  // Saving the new password signs the user in. Hold the switch to the app
+  // until it is done, and release it if the user leaves.
   useEffect(() => () => setNavigationHeld(false), [setNavigationHeld]);
 
   const reset = useMutation({
     mutationFn: async (values: FormOutput) => {
       if (!email) throw new Error('Missing email.');
       setNavigationHeld(true);
-      if (!codeAccepted.current) {
-        await verifyPasswordResetCode(email, values.code);
-        codeAccepted.current = true;
-      }
-      await updatePassword(values.password);
+      await resetPasswordWithCode(email, values.code, values.password);
     },
-    onSuccess: () => setNavigationHeld(false),
-    onError: () => {
-      if (!codeAccepted.current) {
-        setNavigationHeld(false);
-      }
-    },
+    onSettled: () => setNavigationHeld(false),
   });
 
   if (!email) {

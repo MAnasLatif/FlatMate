@@ -5,7 +5,7 @@ import { renderWithProviders } from '@/test/render';
 import { sendInviteEmail } from '../api';
 import { InviteByEmail } from '../components/invite-by-email';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('../api', () => ({
   ...jest.requireActual('../api'),
   sendInviteEmail: jest.fn(),

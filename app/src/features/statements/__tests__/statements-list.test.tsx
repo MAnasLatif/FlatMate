@@ -15,7 +15,7 @@ import { exportPdf } from '../export';
 
 const ME = '11111111-1111-1111-1111-111111111111';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('@/features/auth/session-provider', () => ({
   useCurrentUserId: () => '11111111-1111-1111-1111-111111111111',
 }));
@@ -57,7 +57,7 @@ function me(role: Member['role']): Member {
     leftReason: null,
     hiddenAt: null,
     displayName: 'Anas',
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

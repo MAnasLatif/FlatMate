@@ -1,18 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
 
-import { storageStatusOf } from './errors';
-import { supabase } from './supabase';
+import { api } from './api';
+import { httpStatusOf } from './errors';
 import { randomUuid } from './uuid';
 
 /** Private buckets of photos: receipts, dispute evidence and payment proof. All have the same limits. */
-export const PRIVATE_IMAGE_BUCKETS = ['receipts', 'dispute-evidence', 'payment-proofs'] as const;
-export type PrivateImageBucket = (typeof PRIVATE_IMAGE_BUCKETS)[number];
-
-export function isPrivateImageBucket(value: unknown): value is PrivateImageBucket {
-  return PRIVATE_IMAGE_BUCKETS.some((bucket) => bucket === value);
-}
-
-/** A photo chosen on the device. `id` is fixed when it is picked, so a retry reuses its path. */
 export type PickedImage = { id: string; uri: string; mimeType: string };
 
 const EXTENSIONS: Record<string, string> = {
@@ -23,11 +15,6 @@ const EXTENSIONS: Record<string, string> = {
 /** The limits of the photo buckets, checked again by storage. */
 export const IMAGE_MIME_TYPES = Object.keys(EXTENSIONS);
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-
-/** The file's path inside its folder, named by the photo's id. */
-export function imagePath(folder: string, image: PickedImage): string {
-  return `${folder}/${image.id}.${EXTENSIONS[image.mimeType] ?? 'jpg'}`;
-}
 
 /** Where a photo comes from: the device's library, or the camera, taken now. */
 export type ImageSource = 'library' | 'camera';
@@ -63,41 +50,22 @@ export async function pickImage(
 }
 
 /**
- * Uploads a photo to a private bucket. Safe to retry: storage answers 409 when
- * an earlier attempt already uploaded this file, which counts as done.
+ * Uploads a photo to the API path that registers it, such as
+ * `/v1/expenses/{id}/receipts/{photo id}`. The photo's id makes a retried
+ * upload land on the same record, so it is safe to send again.
  */
-export async function uploadPrivateImage(
-  bucket: PrivateImageBucket,
+export async function uploadPrivateImage<T = { id: string }>(
   path: string,
   image: PickedImage,
-): Promise<void> {
+): Promise<T> {
   const file = await fetch(image.uri);
-  const body = await file.arrayBuffer();
-  const { error } = await supabase.storage
-    .from(bucket)
-    .upload(path, body, { contentType: image.mimeType });
-  if (error && storageStatusOf(error) !== 409) throw error;
-}
-
-const SIGNED_URL_LIFETIME_SECONDS = 60 * 60;
-/** How long a signed link is reused before a fresh one is asked for. */
-export const SIGNED_URL_STALE_TIME_MS = (SIGNED_URL_LIFETIME_SECONDS - 5 * 60) * 1000;
-
-/** A temporary link to a private photo. Storage only gives one to people allowed to see it. */
-export async function createSignedImageUrl(
-  bucket: PrivateImageBucket,
-  path: string,
-): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .createSignedUrl(path, SIGNED_URL_LIFETIME_SECONDS);
-  if (error) throw error;
-  return data.signedUrl;
+  const body = await file.blob();
+  return api<T>('PUT', path, { raw: { body, contentType: image.mimeType } });
 }
 
 /** Explains why a photo upload failed, using the limits of the photo buckets. */
 export function photoUploadErrorReason(error: unknown): string | null {
-  const status = storageStatusOf(error);
+  const status = httpStatusOf(error);
   if (status === 413) return 'This photo is too large. Choose one under 10 MB.';
   if (status === 415) return 'Choose a JPEG, PNG or WebP photo.';
   return null;

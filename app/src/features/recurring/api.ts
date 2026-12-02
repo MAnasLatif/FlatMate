@@ -1,7 +1,5 @@
-import { toRpcParticipants } from '@/features/expenses/api';
 import type { SplitMethod, SplitParticipant } from '@/features/expenses/split';
-import { supabase } from '@/lib/supabase';
-import type { Json } from '@/types/database';
+import { api } from '@/lib/api';
 
 import type { ValidBill, ValidRecurring } from './draft';
 import { type Repeat, repeatOf, REPEATS } from './schedule';
@@ -56,86 +54,50 @@ export type WaitingBill = {
   template: RecurringTemplate;
 };
 
-const TEMPLATE_COLUMNS =
-  'id, title, kind, amount_minor, repeat_unit, repeat_every, bill_day, due_after_days, collector_id, split_method, participants, room_period, next_bill_date, paused_at';
+/** A template as the API sends it. */
+type ApiTemplate = Omit<RecurringTemplate, 'repeat'> & { repeatUnit: string; repeatEvery: number };
 
-type TemplateRow = {
-  id: string;
-  title: string;
-  kind: string;
-  amount_minor: number | null;
-  repeat_unit: string;
-  repeat_every: number;
-  bill_day: number | null;
-  due_after_days: number | null;
-  collector_id: string | null;
-  split_method: string;
-  participants: Json;
-  room_period: string | null;
-  next_bill_date: string;
-  paused_at: string | null;
+function toTemplate(row: ApiTemplate): RecurringTemplate {
+  const { repeatUnit, repeatEvery, ...template } = row;
+  return { ...template, repeat: repeatOf(repeatUnit, repeatEvery) };
+}
+
+type ApiRecurring = {
+  templates: ApiTemplate[];
+  waiting: { id: string; billDate: string; reason: WaitingBill['reason']; template: ApiTemplate }[];
 };
 
-function toTemplate(row: TemplateRow): RecurringTemplate {
-  return {
-    id: row.id,
-    title: row.title,
-    kind: row.kind as RecurringKind,
-    amountMinor: row.amount_minor,
-    repeat: repeatOf(row.repeat_unit, row.repeat_every),
-    billDay: row.bill_day,
-    dueAfterDays: row.due_after_days,
-    collectorId: row.collector_id,
-    splitMethod: row.split_method as RecurringSplitMethod,
-    participants: fromRpcParticipants(row.participants),
-    roomPeriod:
-      row.room_period === 'advance' || row.room_period === 'arrears' ? row.room_period : null,
-    nextBillDate: row.next_bill_date,
-    isPaused: row.paused_at !== null,
-  };
-}
+const fetchRecurring = (apartmentId: string) =>
+  api<ApiRecurring>('GET', `/v1/apartments/${apartmentId}/recurring`);
 
-/** The participants the database stores, back in the app's shape. */
-export function fromRpcParticipants(value: Json): SplitParticipant[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    if (item === null || typeof item !== 'object' || Array.isArray(item)) return [];
-    const userId = item.user_id;
-    if (typeof userId !== 'string') return [];
-    const participant: SplitParticipant = { userId };
-    if (typeof item.basis_points === 'number') participant.basisPoints = item.basis_points;
-    if (typeof item.amount_minor === 'number') participant.amountMinor = item.amount_minor;
-    return [participant];
-  });
-}
-
-/** The apartment's templates that are not archived, oldest first. */
+/** The apartment's templates in use, oldest first. Admins only. */
 export async function fetchTemplates(apartmentId: string): Promise<RecurringTemplate[]> {
-  const { data, error } = await supabase
-    .from('recurring_templates')
-    .select(TEMPLATE_COLUMNS)
-    .eq('apartment_id', apartmentId)
-    .is('archived_at', null)
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data.map(toTemplate);
+  return (await fetchRecurring(apartmentId)).templates.map(toTemplate);
 }
 
-/** Bills waiting for an admin, oldest first. Their template may since be archived. */
+/** Bills waiting for an admin: an amount to enter or a split to check, oldest first. */
 export async function fetchWaitingBills(apartmentId: string): Promise<WaitingBill[]> {
-  const { data, error } = await supabase
-    .from('recurring_instances')
-    .select(`id, bill_date, reason, template:recurring_templates!inner(${TEMPLATE_COLUMNS})`)
-    .eq('apartment_id', apartmentId)
-    .eq('state', 'waiting')
-    .order('bill_date', { ascending: true });
-  if (error) throw error;
-  return data.map((row) => ({
+  return (await fetchRecurring(apartmentId)).waiting.map((row) => ({
     id: row.id,
-    billDate: row.bill_date,
-    reason: row.reason === 'split_needs_review' ? 'split_needs_review' : 'amount_needed',
+    billDate: row.billDate,
+    reason: row.reason,
     template: toTemplate(row.template),
   }));
+}
+
+function templateBody(input: ValidRecurring) {
+  return {
+    title: input.title,
+    amountMinor: input.amountMinor,
+    repeatUnit: REPEATS[input.repeat].unit,
+    repeatEvery: REPEATS[input.repeat].every,
+    billDay: input.billDay,
+    dueAfterDays: input.dueAfterDays,
+    splitMethod: input.splitMethod,
+    participants: input.participants,
+    collectorId: input.collectorId,
+    roomPeriod: input.roomPeriod,
+  };
 }
 
 export async function createTemplate(
@@ -144,78 +106,50 @@ export async function createTemplate(
   firstDate: string,
   requestId: string,
 ): Promise<string> {
-  const { data, error } = await supabase.rpc('create_recurring_template', {
-    p_apartment_id: apartmentId,
-    p_title: input.title,
-    p_kind: input.kind,
-    // The generated types say number; a variable bill sends no amount.
-    p_amount_minor: input.amountMinor as number,
-    ...repeatArgs(input),
-    p_due_after_days: input.dueAfterDays as number,
-    p_split_method: input.splitMethod,
-    p_participants: toRpcParticipants(input.participants),
-    p_collector_id: input.collectorId ?? undefined,
-    p_first_date: firstDate,
-    p_client_request_id: requestId,
-    p_room_period: input.roomPeriod ?? undefined,
+  const { id } = await api<{ id: string }>('POST', `/v1/apartments/${apartmentId}/recurring`, {
+    body: { ...templateBody(input), kind: input.kind, firstDate, clientRequestId: requestId },
   });
-  if (error) throw error;
-  return data;
+  return id;
 }
 
-export async function updateTemplate(templateId: string, input: ValidRecurring): Promise<void> {
-  const { error } = await supabase.rpc('update_recurring_template', {
-    p_template_id: templateId,
-    p_title: input.title,
-    p_amount_minor: input.amountMinor as number,
-    ...repeatArgs(input),
-    p_due_after_days: input.dueAfterDays as number,
-    p_split_method: input.splitMethod,
-    p_participants: toRpcParticipants(input.participants),
-    p_collector_id: input.collectorId ?? undefined,
-    p_room_period: input.roomPeriod ?? undefined,
+export async function updateTemplate(
+  apartmentId: string,
+  templateId: string,
+  input: ValidRecurring,
+): Promise<void> {
+  await api('PATCH', `/v1/apartments/${apartmentId}/recurring/${templateId}`, {
+    body: templateBody(input),
   });
-  if (error) throw error;
 }
 
-/** How often it repeats, as the database functions take it. */
-function repeatArgs(input: Pick<ValidRecurring, 'repeat' | 'billDay'>) {
-  return {
-    p_repeat_unit: REPEATS[input.repeat].unit,
-    p_repeat_every: REPEATS[input.repeat].every,
-    // The generated types say number; daily and weekly repeats send none.
-    p_bill_day: input.billDay as number,
-  };
-}
-
-export async function setTemplatePaused(templateId: string, paused: boolean): Promise<void> {
-  const { error } = await supabase.rpc('set_recurring_template_paused', {
-    p_template_id: templateId,
-    p_paused: paused,
+export async function setTemplatePaused(
+  apartmentId: string,
+  templateId: string,
+  paused: boolean,
+): Promise<void> {
+  await api('PUT', `/v1/apartments/${apartmentId}/recurring/${templateId}/paused`, {
+    body: { paused },
   });
-  if (error) throw error;
 }
 
-export async function archiveTemplate(templateId: string): Promise<void> {
-  const { error } = await supabase.rpc('archive_recurring_template', { p_template_id: templateId });
-  if (error) throw error;
+export async function archiveTemplate(apartmentId: string, templateId: string): Promise<void> {
+  await api('DELETE', `/v1/apartments/${apartmentId}/recurring/${templateId}`);
 }
 
-/** Adds a waiting bill as a charge and returns the expense. Retrying returns the same one. */
-export async function postBill(instanceId: string, bill: ValidBill): Promise<string> {
-  const { data, error } = await supabase.rpc('post_recurring_bill', {
-    p_instance_id: instanceId,
-    p_amount_minor: bill.amountMinor,
-    p_split_method: bill.splitMethod,
-    p_participants: toRpcParticipants(bill.participants),
-    p_due_date: bill.dueDate ?? undefined,
-    p_collector_id: bill.collectorId ?? undefined,
-  });
-  if (error) throw error;
-  return data;
+/** Enters a waiting bill's amount and split; it becomes an unpaid expense. */
+export async function postBill(
+  apartmentId: string,
+  instanceId: string,
+  bill: ValidBill,
+): Promise<string> {
+  const { expenseId } = await api<{ expenseId: string }>(
+    'POST',
+    `/v1/apartments/${apartmentId}/recurring-bills/${instanceId}/post`,
+    { body: bill },
+  );
+  return expenseId;
 }
 
-export async function skipBill(instanceId: string): Promise<void> {
-  const { error } = await supabase.rpc('skip_recurring_bill', { p_instance_id: instanceId });
-  if (error) throw error;
+export async function skipBill(apartmentId: string, instanceId: string): Promise<void> {
+  await api('POST', `/v1/apartments/${apartmentId}/recurring-bills/${instanceId}/skip`);
 }

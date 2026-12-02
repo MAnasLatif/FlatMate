@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { screen, userEvent } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
 
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 import { renderWithProviders } from '@/test/render';
 
 import { createApartment, updateApartmentSettings } from '../api';
@@ -13,9 +13,11 @@ import {
 } from '../components/apartment-form-fields';
 import { apartmentFormSchema } from '../schemas';
 
-jest.mock('@/lib/supabase', () => ({
-  supabase: { rpc: jest.fn(async () => ({ data: 'flat-id', error: null })) },
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  api: jest.fn(async () => ({ id: 'flat-id' })),
 }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 
 const values: ApartmentFormInput = {
   name: 'Flat 4B',
@@ -90,17 +92,15 @@ describe('the location', () => {
 
   it('is shown to members when one is given', async () => {
     await createApartment({ ...input, location: 'Gulberg' });
-    expect(supabase.rpc).toHaveBeenCalledWith(
-      'create_apartment',
-      expect.objectContaining({ p_location: 'Gulberg', p_show_location: true }),
-    );
+    expect(api).toHaveBeenCalledWith('POST', '/v1/apartments', {
+      body: expect.objectContaining({ location: 'Gulberg', showLocation: true }),
+    });
   });
 
   it('is not shown when left empty, also when settings are saved', async () => {
     await updateApartmentSettings('flat-id', { ...input, location: null });
-    expect(supabase.rpc).toHaveBeenCalledWith(
-      'update_apartment_settings',
-      expect.objectContaining({ p_location: '', p_show_location: false }),
-    );
+    expect(api).toHaveBeenCalledWith('PATCH', '/v1/apartments/flat-id', {
+      body: expect.objectContaining({ location: null, showLocation: false }),
+    });
   });
 });

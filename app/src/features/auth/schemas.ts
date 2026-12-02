@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Supabase Auth rejects passwords shorter than this (supabase/config.toml).
+// The API's Better Auth rejects passwords shorter than this (api/src/auth/options.ts).
 export const PASSWORD_MIN_LENGTH = 8;
 // bcrypt, which stores the password, ignores everything after 72 bytes.
 export const PASSWORD_MAX_LENGTH = 72;
@@ -52,5 +52,6 @@ export const resetPasswordSchema = z.object({
 });
 
 export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password.'),
   password: newPasswordSchema,
 });

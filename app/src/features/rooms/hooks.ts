@@ -37,22 +37,36 @@ export function useSaveRoom(apartmentId: string) {
 
 export function useArchiveRoom(apartmentId: string) {
   const refresh = useRefreshRooms(apartmentId);
-  return useMutation({ mutationFn: archiveRoom, onSettled: refresh });
+  return useMutation({
+    mutationFn: (roomId: string) => archiveRoom(apartmentId, roomId),
+    onSettled: refresh,
+  });
 }
 
 export function useAddRoomOccupant(apartmentId: string) {
   const refresh = useRefreshRooms(apartmentId);
-  return useMutation({ mutationFn: addRoomOccupant, onSettled: refresh });
+  return useMutation({
+    mutationFn: (input: Omit<Parameters<typeof addRoomOccupant>[0], 'apartmentId'>) =>
+      addRoomOccupant({ apartmentId, ...input }),
+    onSettled: refresh,
+  });
 }
 
 export function useEndRoomOccupancy(apartmentId: string) {
   const refresh = useRefreshRooms(apartmentId);
-  return useMutation({ mutationFn: endRoomOccupancy, onSettled: refresh });
+  return useMutation({
+    mutationFn: (input: Omit<Parameters<typeof endRoomOccupancy>[0], 'apartmentId'>) =>
+      endRoomOccupancy({ apartmentId, ...input }),
+    onSettled: refresh,
+  });
 }
 
 export function useRemoveRoomOccupancy(apartmentId: string) {
   const refresh = useRefreshRooms(apartmentId);
-  return useMutation({ mutationFn: removeRoomOccupancy, onSettled: refresh });
+  return useMutation({
+    mutationFn: (occupancyId: string) => removeRoomOccupancy(apartmentId, occupancyId),
+    onSettled: refresh,
+  });
 }
 
 /** Working out a split is a read, asked for on demand from the expense form. */

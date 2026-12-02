@@ -1,7 +1,7 @@
 import { formatDate, lastDayBefore } from '@/lib/time';
 
 import type { Member } from '@/features/apartments/api';
-import type { Json } from '@/types/database';
+import type { Json } from '@/lib/json';
 
 import type { ExpenseDetail, HistoryEvent } from './api';
 

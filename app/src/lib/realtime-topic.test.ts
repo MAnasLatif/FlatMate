@@ -1,39 +1,43 @@
-import { supabase } from './supabase';
-import { changeKindOf, subscribeToTopic as subscribe, type TopicHandlers } from './realtime-topic';
+import { changeKindsOf, subscribeToTopic as subscribe, type TopicHandlers } from './realtime-topic';
 
-type StatusCallback = (status: string) => void;
-type MessageCallback = (message: { payload: unknown }) => void;
+jest.mock('./auth-client', () => ({ sessionCookie: async () => 'flatmate.session=abc' }));
 
-const mockChannel = {
-  on: jest.fn(),
-  subscribe: jest.fn(),
-};
-let onMessage: MessageCallback | undefined;
-let onStatus: StatusCallback | undefined;
+/** A stand-in for React Native's WebSocket, one per connection the client opens. */
+class FakeSocket {
+  static opened: FakeSocket[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  sent: string[] = [];
+  closed = false;
+  constructor(
+    readonly url: string,
+    readonly protocols: unknown,
+    readonly options: { headers: Record<string, string> },
+  ) {
+    FakeSocket.opened.push(this);
+  }
+  send(data: string) {
+    this.sent.push(data);
+  }
+  close() {
+    this.closed = true;
+  }
+}
 
-jest.mock('./supabase', () => ({
-  supabase: {
-    realtime: { setAuth: jest.fn(() => Promise.resolve()) },
-    channel: jest.fn(() => mockChannel),
-    removeChannel: jest.fn(() => Promise.resolve('ok')),
-  },
-}));
-
+const realWebSocket = globalThis.WebSocket;
+beforeAll(() => {
+  globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+});
+afterAll(() => {
+  globalThis.WebSocket = realWebSocket;
+});
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockChannel.on.mockImplementation(
-    (_type: string, _filter: unknown, callback: MessageCallback) => {
-      onMessage = callback;
-      return mockChannel;
-    },
-  );
-  mockChannel.subscribe.mockImplementation((callback: StatusCallback) => {
-    onStatus = callback;
-    return mockChannel;
-  });
+  FakeSocket.opened = [];
+  jest.useRealTimers();
 });
 
-/** Lets the auth promise settle so the channel is created. */
+/** Lets the cookie promise settle so the socket is opened. */
 const settle = () => new Promise<void>((resolve) => setImmediate(() => resolve()));
 
 // Listening is shared across callers, so every test stops what it started.
@@ -43,112 +47,70 @@ function subscribeToTopic(topic: string, handlers: TopicHandlers): () => void {
   stops.push(stop);
   return stop;
 }
-
-afterEach(async () => {
+afterEach(() => {
   stops.splice(0).forEach((stop) => stop());
-  await settle();
 });
+
+const handlers = () => ({ onChange: jest.fn(), onCatchUp: jest.fn() });
 
 describe('subscribeToTopic', () => {
-  it('joins the topic as a private channel and listens for change events', async () => {
-    subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp: jest.fn() });
+  it('opens a socket for the topic with the session cookie', async () => {
+    subscribeToTopic('apartment:a', handlers());
     await settle();
-    expect(supabase.realtime.setAuth).toHaveBeenCalled();
-    expect(supabase.channel).toHaveBeenCalledWith('apartment:a', { config: { private: true } });
-    expect(mockChannel.on).toHaveBeenCalledWith(
-      'broadcast',
-      { event: 'change' },
-      expect.any(Function),
-    );
+    const [socket] = FakeSocket.opened;
+    expect(socket.url).toBe('wss://api.flatmate.test/v1/realtime?topic=apartment%3Aa');
+    expect(socket.options.headers).toEqual({ cookie: 'flatmate.session=abc' });
   });
 
-  it('passes on the kind of each change', async () => {
-    const onChange = jest.fn();
-    subscribeToTopic('apartment:a', { onChange, onCatchUp: jest.fn() });
+  it('passes on each kind of change, and ignores keep-alive replies', async () => {
+    const listener = handlers();
+    subscribeToTopic('apartment:a', listener);
     await settle();
-    onMessage?.({ payload: { kind: 'expense', id: 'x' } });
-    expect(onChange).toHaveBeenCalledWith('expense');
+    const [socket] = FakeSocket.opened;
+    socket.onmessage?.({
+      data: JSON.stringify({ type: 'changes', kinds: ['expense', 'payment'] }),
+    });
+    socket.onmessage?.({ data: 'pong' });
+    expect(listener.onChange.mock.calls).toEqual([['expense'], ['payment']]);
   });
 
-  it('on first joining, catches up only data loaded before it started listening', async () => {
+  it('catches up data loaded before listening started, then everything after a drop', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1000);
-    const onCatchUp = jest.fn();
-    subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp });
-    await settle();
-    onStatus?.('SUBSCRIBED');
-    expect(onCatchUp).toHaveBeenCalledWith(1000);
+    const listener = handlers();
+    subscribeToTopic('apartment:a', listener);
     jest.restoreAllMocks();
+    await settle();
+    FakeSocket.opened[0].onopen?.();
+    expect(listener.onCatchUp).toHaveBeenLastCalledWith(1000);
+
+    jest.useFakeTimers();
+    FakeSocket.opened[0].onclose?.();
+    await jest.advanceTimersByTimeAsync(1000);
+    jest.useRealTimers();
+    await settle();
+    expect(FakeSocket.opened).toHaveLength(2);
+    FakeSocket.opened[1].onopen?.();
+    expect(listener.onCatchUp).toHaveBeenLastCalledWith(Number.POSITIVE_INFINITY);
   });
 
-  it('after a dropped connection, catches up everything on rejoining', async () => {
-    const onCatchUp = jest.fn();
-    subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp });
+  it('shares one socket per topic and closes it when the last listener stops', async () => {
+    const first = subscribeToTopic('apartment:b', handlers());
+    const second = subscribeToTopic('apartment:b', handlers());
     await settle();
-    onStatus?.('SUBSCRIBED');
-    onStatus?.('CHANNEL_ERROR');
-    onStatus?.('SUBSCRIBED');
-    expect(onCatchUp).toHaveBeenLastCalledWith(Number.POSITIVE_INFINITY);
-  });
-
-  it('leaves the channel when stopped', async () => {
-    const stop = subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp: jest.fn() });
-    await settle();
-    stop();
-    expect(supabase.removeChannel).toHaveBeenCalledWith(mockChannel);
-  });
-
-  it('shares one channel between listeners and leaves it when the last one stops', async () => {
-    const first = jest.fn();
-    const second = jest.fn();
-    const stopFirst = subscribeToTopic('apartment:a', { onChange: first, onCatchUp: jest.fn() });
-    const stopSecond = subscribeToTopic('apartment:a', { onChange: second, onCatchUp: jest.fn() });
-    await settle();
-    expect(supabase.channel).toHaveBeenCalledTimes(1);
-
-    // Such as the apartment's settings, opened over the apartment, being closed.
-    stopSecond();
-    expect(supabase.removeChannel).not.toHaveBeenCalled();
-    onMessage?.({ payload: { kind: 'expense' } });
-    expect(first).toHaveBeenCalledWith('expense');
-    expect(second).not.toHaveBeenCalled();
-
-    stopFirst();
-    expect(supabase.removeChannel).toHaveBeenCalledWith(mockChannel);
-  });
-
-  it('waits for the old channel to finish leaving before joining the topic again', async () => {
-    let finishLeaving: (status: string) => void = () => undefined;
-    jest.mocked(supabase.removeChannel).mockReturnValueOnce(
-      new Promise((resolve) => {
-        finishLeaving = resolve;
-      }) as never,
-    );
-    const stop = subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp: jest.fn() });
-    await settle();
-    stop();
-
-    subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp: jest.fn() });
-    await settle();
-    expect(supabase.channel).toHaveBeenCalledTimes(1);
-
-    finishLeaving('ok');
-    await settle();
-    expect(supabase.channel).toHaveBeenCalledTimes(2);
-  });
-
-  it('never joins when stopped before it could', async () => {
-    const stop = subscribeToTopic('apartment:a', { onChange: jest.fn(), onCatchUp: jest.fn() });
-    stop();
-    await settle();
-    expect(supabase.channel).not.toHaveBeenCalled();
+    expect(FakeSocket.opened).toHaveLength(1);
+    first();
+    expect(FakeSocket.opened[0].closed).toBe(false);
+    second();
+    expect(FakeSocket.opened[0].closed).toBe(true);
   });
 });
 
-describe('changeKindOf', () => {
-  it('reads the kind, and nothing else', () => {
-    expect(changeKindOf({ kind: 'payment', id: 'x' })).toBe('payment');
-    expect(changeKindOf({ kind: 3 })).toBeNull();
-    expect(changeKindOf(null)).toBeNull();
-    expect(changeKindOf('payment')).toBeNull();
+describe('changeKindsOf', () => {
+  it('reads the kinds of an event, and null for anything else', () => {
+    expect(changeKindsOf(JSON.stringify({ type: 'changes', kinds: ['member'] }))).toEqual([
+      'member',
+    ]);
+    expect(changeKindsOf('not json')).toEqual([null]);
+    expect(changeKindsOf(JSON.stringify({ kinds: [] }))).toEqual([null]);
   });
 });

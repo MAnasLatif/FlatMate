@@ -8,7 +8,7 @@ import {
   unregisterThisDevice,
 } from '../push';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 // Jest does not load the app config, so the EAS project id is given here.
 jest.mock('expo-constants', () => ({
   __esModule: true,

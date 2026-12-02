@@ -1,7 +1,7 @@
 import type { NotificationTarget } from './api';
 import { placeUnread, type UnreadNotification, unreadMatches } from './unread';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 
 const ME = 'me';
 const APT = 'apt';

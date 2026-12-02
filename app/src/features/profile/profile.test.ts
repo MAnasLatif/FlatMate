@@ -1,16 +1,7 @@
-import { avatarPathFor } from './api';
 import { initialsOf } from './components/profile-avatar';
 import { avatarUploadErrorMessage } from './errors';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-
-describe('avatarPathFor', () => {
-  it('puts the photo in the folder named after the user', () => {
-    expect(avatarPathFor('11111111-1111-1111-1111-111111111111')).toBe(
-      '11111111-1111-1111-1111-111111111111/avatar',
-    );
-  });
-});
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 
 describe('initialsOf', () => {
   it.each([
@@ -27,14 +18,6 @@ describe('initialsOf', () => {
 describe('avatarUploadErrorMessage', () => {
   it('explains a photo over the size limit', () => {
     expect(avatarUploadErrorMessage({ status: 413 })).toMatch(/under 5 MB/);
-    expect(avatarUploadErrorMessage({ statusCode: '413' })).toMatch(/under 5 MB/);
-  });
-
-  it('reads the reason Storage gives inside an HTTP 400 response', () => {
-    expect(avatarUploadErrorMessage({ status: 400, statusCode: '413' })).toMatch(/under 5 MB/);
-    expect(avatarUploadErrorMessage({ status: 400, statusCode: '415' })).toMatch(
-      /JPEG, PNG or WebP/,
-    );
   });
 
   it('explains an unsupported file type', () => {

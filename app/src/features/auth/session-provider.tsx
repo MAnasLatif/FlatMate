@@ -1,4 +1,3 @@
-import type { Session } from '@supabase/supabase-js';
 import {
   createContext,
   type ReactNode,
@@ -12,7 +11,10 @@ import {
 import { queryClient } from '@/lib/query-client';
 import { deleteQueue } from '@/lib/offline-queue';
 import { deleteSavedCache, type SavedCache, startSavedCache } from '@/lib/saved-cache';
-import { supabase } from '@/lib/supabase';
+import { authClient } from '@/lib/auth-client';
+
+/** Who is signed in, as the screens need it. */
+export type Session = { user: { id: string; email: string; name: string } };
 
 type SessionContextValue = {
   session: Session | null;
@@ -40,56 +42,25 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [isReadingSession, setReadingSession] = useState(true);
+  const auth = authClient.useSession();
+  const user = auth.data?.user;
+  const session = useMemo<Session | null>(
+    () => (user ? { user: { id: user.id, email: user.email, name: user.name } } : null),
+    [user],
+  );
+  const isReadingSession = auth.isPending;
   // Who was signed in when the app started, once the stored session is read.
-  const [launchUserId, setLaunchUserId] = useState<string | null>(null);
+  const [launchUserId, setLaunchUserId] = useState<string | null | undefined>(undefined);
   const [isNavigationHeld, setNavigationHeld] = useState(false);
   const [restoredFor, setRestoredFor] = useState<string | null>(null);
   const savedCache = useRef<{ userId: string; cache: SavedCache } | null>(null);
+  // The cache of the last person signed in, once it has stopped saving.
+  const stoppedCache = useRef<{ userId: string; stopped: Promise<void> } | null>(null);
+  const previousUserId = useRef<string | null>(null);
   const userId = session?.user.id ?? null;
 
-  useEffect(() => {
-    let active = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      // A stored session that can no longer be read means signed out.
-      if (active) {
-        setSession(data.session);
-        setLaunchUserId(data.session?.user.id ?? null);
-        setReadingSession(false);
-      }
-    });
-
-    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === 'SIGNED_OUT') {
-        setRestoredFor(null);
-        // Never show one person's data to the next. Saving stops before the
-        // cache is cleared, and the saved copy is deleted once no write to it
-        // is still under way.
-        const ended = savedCache.current;
-        savedCache.current = null;
-        const stopped = ended?.cache.stop();
-        queryClient.clear();
-        if (ended && stopped) {
-          void stopped
-            .then(() => deleteSavedCache(ended.userId))
-            .catch(() => console.warn('The saved data could not be deleted at sign-out.'));
-          // Expenses still waiting to be sent go too: the next person to
-          // sign in must never see or send them.
-          void deleteQueue(ended.userId).catch(() =>
-            console.warn('The offline queue could not be deleted at sign-out.'),
-          );
-        }
-      }
-      setSession(nextSession);
-    });
-
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
-  }, []);
+  // Remembered once, as soon as the stored session has been read.
+  if (!isReadingSession && launchUserId === undefined) setLaunchUserId(userId);
 
   useEffect(() => {
     if (!userId) return;
@@ -101,9 +72,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       active = false;
-      void cache.stop();
+      stoppedCache.current = { userId, stopped: cache.stop() };
       if (savedCache.current?.cache === cache) savedCache.current = null;
     };
+  }, [userId]);
+
+  // Runs after the cache above has stopped saving (React runs cleanups first).
+  useEffect(() => {
+    const signedOut = previousUserId.current !== null && userId === null;
+    const endedUserId = previousUserId.current;
+    previousUserId.current = userId;
+    if (!signedOut || !endedUserId) return;
+    setRestoredFor(null);
+    // Never show one person's data to the next. Saving has stopped before the
+    // cache is cleared, and the saved copy is deleted once no write to it is
+    // still under way.
+    queryClient.clear();
+    const ended = stoppedCache.current?.userId === endedUserId ? stoppedCache.current : null;
+    stoppedCache.current = null;
+    void (ended?.stopped ?? Promise.resolve())
+      .then(() => deleteSavedCache(endedUserId))
+      .catch(() => console.warn('The saved data could not be deleted at sign-out.'));
+    // Expenses still waiting to be sent go too: the next person to sign in
+    // must never see or send them.
+    void deleteQueue(endedUserId).catch(() =>
+      console.warn('The offline queue could not be deleted at sign-out.'),
+    );
   }, [userId]);
 
   const isRestoring = userId !== null && restoredFor !== userId;
@@ -111,7 +105,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The navigator must not render before then: with the signed-in screens
   // still closed, the router lands on "not found" and stays there.
   const isLoading =
-    isReadingSession || (launchUserId !== null && userId === launchUserId && isRestoring);
+    isReadingSession ||
+    launchUserId === undefined ||
+    (launchUserId !== null && userId === launchUserId && isRestoring);
 
   const value = useMemo(
     () => ({ session, isLoading, isRestoring, isNavigationHeld, setNavigationHeld }),

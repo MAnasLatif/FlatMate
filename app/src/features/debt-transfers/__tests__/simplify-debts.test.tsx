@@ -23,7 +23,7 @@ const YASIR = '33333333-3333-3333-3333-333333333333';
 const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 let mockCurrentUser = ZUBAIR;
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock('@/features/notifications/hooks', () => ({ useMarkSeen: jest.fn() }));
 jest.mock('@/features/apartments/api', () => ({
@@ -67,7 +67,7 @@ function member(userId: string, displayName: string): Member {
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

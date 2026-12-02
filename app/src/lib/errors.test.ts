@@ -1,4 +1,4 @@
-import { isRetryableError, storageStatusOf, userErrorMessage } from './errors';
+import { httpStatusOf, isRetryableError, userErrorMessage } from './errors';
 
 describe('userErrorMessage', () => {
   it('reports a failed request as a connection problem', () => {
@@ -27,29 +27,24 @@ describe('userErrorMessage', () => {
     ).toBe('Make someone else an admin first.');
   });
 
-  it('explains a known Postgres error code', () => {
-    const error = { message: 'duplicate key value', code: '23505' };
+  it('explains a known API error code', () => {
+    const error = { message: 'already_exists', code: 'already_exists', status: 409 };
     expect(
       userErrorMessage(error, 'Could not add the category.', {
-        '23505': 'A category with this name already exists.',
+        already_exists: 'A category with this name already exists.',
       }),
     ).toBe('A category with this name already exists.');
   });
 });
 
-describe('storageStatusOf', () => {
-  it('prefers the status code storage puts in the body', () => {
-    expect(storageStatusOf({ status: 400, statusCode: '413' })).toBe(413);
-  });
-
-  it('falls back to the HTTP status', () => {
-    expect(storageStatusOf({ status: 415 })).toBe(415);
-    expect(storageStatusOf({ status: 403, statusCode: 'not a number' })).toBe(403);
+describe('httpStatusOf', () => {
+  it('reads the HTTP status of a refused request', () => {
+    expect(httpStatusOf({ status: 415 })).toBe(415);
   });
 
   it('returns nothing for errors without a status', () => {
-    expect(storageStatusOf(new Error('boom'))).toBeUndefined();
-    expect(storageStatusOf(null)).toBeUndefined();
+    expect(httpStatusOf(new Error('boom'))).toBeUndefined();
+    expect(httpStatusOf(null)).toBeUndefined();
   });
 });
 
@@ -59,26 +54,23 @@ describe('isRetryableError', () => {
   });
 
   it('does not retry an answer the server will give again', () => {
-    expect(isRetryableError({ message: 'not_admin', code: 'P0001' })).toBe(false);
-    expect(isRetryableError({ message: 'permission denied', code: '42501' })).toBe(false);
-    expect(isRetryableError({ message: 'not found', code: 'PGRST116' })).toBe(false);
+    expect(isRetryableError({ message: 'not_admin', code: 'not_admin', status: 403 })).toBe(false);
+    expect(isRetryableError({ message: 'period_closed', code: 'period_closed', status: 409 })).toBe(
+      false,
+    );
   });
 
-  it('retries database errors that can pass on a second try', () => {
-    expect(isRetryableError({ message: 'deadlock detected', code: '40P01' })).toBe(true);
-    expect(isRetryableError({ message: 'canceling statement', code: '57014' })).toBe(true);
-    expect(isRetryableError({ message: 'could not connect', code: 'PGRST000' })).toBe(true);
+  it('retries a write that lost a race, and server failures', () => {
+    expect(
+      isRetryableError({ message: 'conflict_retry', code: 'conflict_retry', status: 409 }),
+    ).toBe(true);
+    expect(isRetryableError({ message: 'internal', code: 'internal', status: 500 })).toBe(true);
+    expect(isRetryableError({ message: 'http_503', code: 'http_503', status: 503 })).toBe(true);
   });
 
-  it('retries an expired token, which the client refreshes before the next request', () => {
-    expect(isRetryableError({ message: 'JWT expired', code: 'PGRST303' })).toBe(true);
-  });
-
-  it('retries storage only for timeouts, rate limits and server errors', () => {
-    expect(isRetryableError({ status: 403 })).toBe(false);
-    expect(isRetryableError({ status: 400, statusCode: '413' })).toBe(false);
-    expect(isRetryableError({ status: 429 })).toBe(true);
-    expect(isRetryableError({ status: 503 })).toBe(true);
+  it('retries timeouts and rate limits', () => {
+    expect(isRetryableError({ message: 'http_429', code: 'http_429', status: 429 })).toBe(true);
+    expect(isRetryableError({ message: 'http_408', code: 'http_408', status: 408 })).toBe(true);
   });
 
   it('retries failures it knows nothing about', () => {

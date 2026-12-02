@@ -219,13 +219,12 @@ function DisputeContent({
             {evidence.map((item, index) => (
               <PrivateImageThumbnail
                 key={item.id}
-                bucket="dispute-evidence"
-                path={item.storagePath}
+                url={item.url}
                 label={`Open photo ${index + 1}, added by ${nameOf(item.uploadedBy)}`}
                 onPress={() =>
                   router.push({
                     pathname: '/apartments/[apartmentId]/photo',
-                    params: { apartmentId, bucket: 'dispute-evidence', path: item.storagePath },
+                    params: { apartmentId, url: item.url ?? '' },
                   })
                 }
               />

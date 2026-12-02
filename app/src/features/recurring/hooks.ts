@@ -54,7 +54,7 @@ export function useSaveTemplate(apartmentId: string) {
     ) =>
       input.templateId === null
         ? createTemplate(apartmentId, input.value, input.firstDate, input.requestId)
-        : updateTemplate(input.templateId, input.value).then(() => input.templateId),
+        : updateTemplate(apartmentId, input.templateId, input.value).then(() => input.templateId),
     onSuccess: refresh,
   });
 }
@@ -63,10 +63,13 @@ export function useTemplateActions(apartmentId: string) {
   const refresh = useRefreshRecurring(apartmentId);
   const setPaused = useMutation({
     mutationFn: (input: { templateId: string; paused: boolean }) =>
-      setTemplatePaused(input.templateId, input.paused),
+      setTemplatePaused(apartmentId, input.templateId, input.paused),
     onSuccess: refresh,
   });
-  const archive = useMutation({ mutationFn: archiveTemplate, onSuccess: refresh });
+  const archive = useMutation({
+    mutationFn: (templateId: string) => archiveTemplate(apartmentId, templateId),
+    onSuccess: refresh,
+  });
   return { setPaused, archive };
 }
 
@@ -76,9 +79,12 @@ export function useBillActions(apartmentId: string) {
   const refreshMoney = useRefreshMoney(apartmentId);
   const post = useMutation({
     mutationFn: (input: { instanceId: string; bill: ValidBill }) =>
-      postBill(input.instanceId, input.bill),
+      postBill(apartmentId, input.instanceId, input.bill),
     onSuccess: () => Promise.all([refreshRecurring(), refreshMoney()]),
   });
-  const skip = useMutation({ mutationFn: skipBill, onSuccess: refreshRecurring });
+  const skip = useMutation({
+    mutationFn: (instanceId: string) => skipBill(apartmentId, instanceId),
+    onSuccess: refreshRecurring,
+  });
   return { post, skip };
 }

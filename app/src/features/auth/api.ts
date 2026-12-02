@@ -1,139 +1,127 @@
-import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
-
-import { supabase } from '@/lib/supabase';
-
-export type SignUpResult = { needsEmailConfirmation: boolean };
+import { api } from '@/lib/api';
+import { authClient } from '@/lib/auth-client';
 
 /**
- * Where a confirmation link in an email lands: the app's auth/callback screen,
- * which exchanges the link's code for a session. It works on the phone that
- * signed up, which holds the PKCE verifier for that code. The 6-digit code in
- * the email works anywhere; a project whose email templates show only a link
- * (the free plan's built-in sender) relies on this.
+ * Signing in and managing the account through Better Auth on the FlatMate
+ * API (SRS FR-01.1). Every confirmation is a 6-digit code sent by email.
  */
-function emailLinkRedirect(): string {
-  return Linking.createURL(AUTH_CALLBACK_PATH);
+
+/** A Better Auth refusal as an Error whose code the auth screens map to a sentence. */
+export class AuthError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code);
+    this.name = 'AuthError';
+  }
 }
+
+type Result<T> = {
+  data: T | null;
+  error: { code?: string; message?: string; status: number } | null;
+};
+
+function unwrap<T>(result: Result<T>): T {
+  if (result.error) {
+    throw new AuthError(
+      result.error.code ?? result.error.message ?? 'UNKNOWN',
+      result.error.status,
+    );
+  }
+  return result.data as T;
+}
+
+export type SignUpResult = { needsEmailConfirmation: boolean };
 
 export async function signUpWithEmail(input: {
   displayName: string;
   email: string;
   password: string;
 }): Promise<SignUpResult> {
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
-    password: input.password,
-    options: {
-      // Read by the database when it creates the profile.
-      data: { display_name: input.displayName },
-      emailRedirectTo: emailLinkRedirect(),
-    },
-  });
-  if (error) throw error;
-  return { needsEmailConfirmation: data.session === null };
+  const data = unwrap(
+    await authClient.signUp.email({
+      name: input.displayName,
+      email: input.email,
+      password: input.password,
+    }),
+  );
+  // Without a session the email still needs its code.
+  return { needsEmailConfirmation: !data.token };
 }
 
+/** Confirms the sign-up code; a confirmed email signs the person in. */
 export async function confirmEmailWithCode(email: string, code: string): Promise<void> {
-  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
-  if (error) throw error;
+  unwrap(await authClient.emailOtp.verifyEmail({ email, otp: code }));
 }
 
 export async function resendConfirmationCode(email: string): Promise<void> {
-  const { error } = await supabase.auth.resend({
-    type: 'signup',
-    email,
-    options: { emailRedirectTo: emailLinkRedirect() },
-  });
-  if (error) throw error;
+  unwrap(await authClient.emailOtp.sendVerificationOtp({ email, type: 'email-verification' }));
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
+  unwrap(await authClient.signIn.email({ email, password }));
 }
 
 export async function signOut(): Promise<void> {
-  const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  unwrap(await authClient.signOut());
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  const { error } = await supabase.auth.resetPasswordForEmail(email);
-  if (error) throw error;
-}
-
-/** Accepts a password reset code, which signs the user in for the reset. */
-export async function verifyPasswordResetCode(email: string, code: string): Promise<void> {
-  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'recovery' });
-  if (error) throw error;
-}
-
-export async function updatePassword(password: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw error;
+  unwrap(await authClient.emailOtp.requestPasswordReset({ email }));
 }
 
 /**
- * Starts changing the signed-in user's email. With secure email change on
- * (supabase/config.toml, and the hosted default), both the current and the
- * new address get their own code, and both must be confirmed.
+ * Sets a new password with the code from the reset email, then signs in with
+ * it. Every other session of the account ends.
  */
+export async function resetPasswordWithCode(
+  email: string,
+  code: string,
+  password: string,
+): Promise<void> {
+  unwrap(await authClient.emailOtp.resetPassword({ email, otp: code, password }));
+  await signInWithEmail(email, password);
+}
+
+/** Changes the password of the signed-in user; the current one proves it is them. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  unwrap(
+    await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true }),
+  );
+}
+
+/** Sends a code to the current address and one to the new address. */
 export async function requestEmailChange(newEmail: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ email: newEmail });
-  if (error) throw error;
+  await api('POST', '/v1/me/email-change', { body: { newEmail } });
 }
 
-/**
- * Sends both email-change codes again, replacing the earlier ones. Asking for
- * the change again does this: `auth.resend` with type "email_change" reports
- * success but sends nothing (checked against the local stack).
- */
 export async function resendEmailChangeCodes(newEmail: string): Promise<void> {
   await requestEmailChange(newEmail);
 }
 
-/**
- * Confirms one of the two email-change codes, with the address it was sent to.
- * The change happens once both are confirmed, in either order.
- */
-export async function confirmEmailChangeCode(email: string, code: string): Promise<void> {
-  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email_change' });
-  if (error) throw error;
+/** Changes the email once both codes are right; `invalid_current_code` or `invalid_new_code` says which was not. */
+export async function confirmEmailChange(
+  newEmail: string,
+  codes: { current: string; new: string },
+): Promise<void> {
+  await api('POST', '/v1/me/email-change/confirm', {
+    body: { newEmail, currentCode: codes.current, newCode: codes.new },
+  });
 }
 
-export const AUTH_CALLBACK_PATH = 'auth/callback';
-
 /**
- * Signs in with Google through the system browser. Supabase redirects back to
- * flatmate://auth/callback with a one-time code, which is exchanged for a
- * session here.
+ * Google sign-in in the system browser. Better Auth opens Google and returns
+ * to the app with the session; a closed browser returns 'cancelled'.
  */
 export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {
-  const redirectTo = Linking.createURL(AUTH_CALLBACK_PATH);
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: true },
-  });
-  if (error) throw error;
-
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') {
-    return 'cancelled';
+  const result = await authClient.signIn.social({ provider: 'google', callbackURL: '/' });
+  if (result.error) {
+    throw new AuthError(
+      result.error.code ?? result.error.message ?? 'UNKNOWN',
+      result.error.status,
+    );
   }
-  await exchangeAuthCallbackUrl(result.url);
-  return 'signed-in';
-}
-
-export async function exchangeAuthCallbackUrl(url: string): Promise<void> {
-  const { queryParams } = Linking.parse(url);
-  if (typeof queryParams?.error_description === 'string') {
-    throw new Error(queryParams.error_description);
-  }
-  const code = queryParams?.code;
-  if (typeof code !== 'string') {
-    throw new Error('The sign-in did not return a code.');
-  }
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) throw error;
+  const session = await authClient.getSession();
+  return session.data ? 'signed-in' : 'cancelled';
 }

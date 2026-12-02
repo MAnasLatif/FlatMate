@@ -14,8 +14,8 @@ export const APARTMENT_ERROR_MESSAGES: Record<string, string> = {
   still_a_member: 'This person is a member again, so they stay in the list.',
   already_member: 'This person is already a member.',
   not_former_member: 'Only someone who used to be a member can be invited back.',
-  '23514': 'Some details are not valid. Check them and try again.',
-  '23505': 'A category with this name already exists.',
+  invalid_value: 'Some details are not valid. Check them and try again.',
+  already_exists: 'A category with this name already exists.',
 };
 
 /** Sentences for the errors of invitations to rejoin, where an invite is not a join code. */

@@ -1,75 +1,34 @@
+import { ApiError } from '@/lib/api';
+
 import { confirmBothCodes, EmailChangeCodeError } from './email-change';
 
-const emails = { new: 'new@example.com', current: 'old@example.com' };
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
+
 const codes = { new: '111111', current: '222222' };
 
 describe('confirmBothCodes', () => {
-  it('confirms each code with the address it was sent to', async () => {
+  it('sends both codes together with the new address', async () => {
     const confirm = jest.fn().mockResolvedValue(undefined);
-    const onConfirmed = jest.fn();
-
-    await confirmBothCodes({
-      emails,
-      codes,
-      confirmed: { new: false, current: false },
-      confirm,
-      onConfirmed,
-    });
-
-    expect(confirm.mock.calls).toEqual([
-      ['new@example.com', '111111'],
-      ['old@example.com', '222222'],
-    ]);
-    expect(onConfirmed.mock.calls).toEqual([['new'], ['current']]);
+    await confirmBothCodes({ newEmail: 'new@example.com', codes, confirm });
+    expect(confirm).toHaveBeenCalledWith('new@example.com', codes);
   });
 
-  it('says which code was rejected and stops there', async () => {
-    const rejected = new Error('expired');
-    const confirm = jest.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(rejected);
-    const onConfirmed = jest.fn();
-
-    const result = confirmBothCodes({
-      emails,
-      codes,
-      confirmed: { new: false, current: false },
-      confirm,
-      onConfirmed,
-    });
-
-    await expect(result).rejects.toEqual(new EmailChangeCodeError('current', rejected));
-    await result.catch((error: EmailChangeCodeError) => {
-      expect(error.side).toBe('current');
-      expect(error.cause).toBe(rejected);
-    });
-    expect(onConfirmed.mock.calls).toEqual([['new']]);
+  it.each([
+    ['invalid_current_code', 'current'],
+    ['invalid_new_code', 'new'],
+  ] as const)('says the %s came from the %s address', async (code, side) => {
+    const rejected = new ApiError(code, 422);
+    const confirm = jest.fn().mockRejectedValue(rejected);
+    await expect(confirmBothCodes({ newEmail: 'new@example.com', codes, confirm })).rejects.toEqual(
+      new EmailChangeCodeError(side, rejected),
+    );
   });
 
-  it('does not send an accepted code again when retrying', async () => {
-    const confirm = jest.fn().mockResolvedValue(undefined);
-
-    await confirmBothCodes({
-      emails,
-      codes,
-      confirmed: { new: true, current: false },
-      confirm,
-      onConfirmed: jest.fn(),
-    });
-
-    expect(confirm.mock.calls).toEqual([['old@example.com', '222222']]);
-  });
-
-  it('stops at the new address when its code is rejected', async () => {
-    const confirm = jest.fn().mockRejectedValue(new Error('wrong'));
-
-    await expect(
-      confirmBothCodes({
-        emails,
-        codes,
-        confirmed: { new: false, current: false },
-        confirm,
-        onConfirmed: jest.fn(),
-      }),
-    ).rejects.toMatchObject({ side: 'new' });
-    expect(confirm).toHaveBeenCalledTimes(1);
+  it('passes on other failures as they are', async () => {
+    const offline = new Error('Network request failed');
+    const confirm = jest.fn().mockRejectedValue(offline);
+    await expect(confirmBothCodes({ newEmail: 'new@example.com', codes, confirm })).rejects.toBe(
+      offline,
+    );
   });
 });

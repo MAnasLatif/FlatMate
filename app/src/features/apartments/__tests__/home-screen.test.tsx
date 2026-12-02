@@ -8,7 +8,7 @@ import { fetchMyApartments, type MyApartment } from '../api';
 
 const ME = '11111111-1111-1111-1111-111111111111';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }));
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');

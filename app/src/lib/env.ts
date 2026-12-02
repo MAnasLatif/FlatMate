@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
-  EXPO_PUBLIC_SUPABASE_URL: z.url(),
-  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
-  // Shows the Google sign-in button. Turn on only once the Google provider is
-  // configured in the Supabase project.
+  // The FlatMate API (the Cloudflare Worker in api/), without a trailing slash.
+  EXPO_PUBLIC_API_URL: z.url().transform((value) => value.replace(/\/+$/, '')),
+  // Shows the Google sign-in button. Turn on only once Google sign-in is
+  // configured on the API (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).
   EXPO_PUBLIC_AUTH_GOOGLE_ENABLED: z
     .enum(['true', 'false'])
     .optional()
@@ -37,8 +37,7 @@ export function getEnv(): Env {
   // Expo only inlines EXPO_PUBLIC_ variables that are read as static
   // `process.env.NAME` expressions, so each one is listed explicitly.
   cached ??= parseEnv({
-    EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
-    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
     EXPO_PUBLIC_AUTH_GOOGLE_ENABLED: process.env.EXPO_PUBLIC_AUTH_GOOGLE_ENABLED,
   });
   return cached;

@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { isAuthError } from '@supabase/supabase-js';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Button, Typography } from 'heroui-native';
@@ -13,7 +12,7 @@ import { TextInputField } from '@/components/form/text-input-field';
 import { OnlineButton } from '@/components/online-button';
 import { Screen } from '@/components/screen';
 import {
-  confirmEmailChangeCode,
+  confirmEmailChange,
   requestEmailChange,
   resendEmailChangeCodes,
 } from '@/features/auth/api';
@@ -26,12 +25,9 @@ import { useSession } from '@/features/auth/session-provider';
 
 import { confirmBothCodes, EmailChangeCodeError } from '../email-change';
 
-function changeEmailErrorMessage(error: unknown): string {
-  if (isAuthError(error) && error.code === 'email_exists') {
-    return 'Another FlatMate account already uses this email.';
-  }
-  return authErrorMessage(error);
-}
+// Whether another account uses the new address is never revealed; its code
+// simply does not work.
+const changeEmailErrorMessage = (error: unknown): string => authErrorMessage(error);
 
 /** The change-email modal opened from the profile screen. */
 export function ChangeEmail() {
@@ -122,21 +118,11 @@ function CodesStep({
   onUseDifferentEmail: () => void;
 }) {
   const [codes, setCodes] = useState({ new: '', current: '' });
-  // A code that was accepted cannot be used twice, so if the other one fails
-  // only that one is sent again.
-  const [confirmed, setConfirmed] = useState({ new: false, current: false });
   const [codeErrors, setCodeErrors] = useState<CodeErrors>({});
   const countdown = useResendCountdown(true);
 
   const verify = useMutation({
-    mutationFn: () =>
-      confirmBothCodes({
-        emails: { new: newEmail, current: currentEmail },
-        codes,
-        confirmed,
-        confirm: confirmEmailChangeCode,
-        onConfirmed: (side) => setConfirmed((state) => ({ ...state, [side]: true })),
-      }),
+    mutationFn: () => confirmBothCodes({ newEmail, codes, confirm: confirmEmailChange }),
     onError: (error) => {
       if (error instanceof EmailChangeCodeError) {
         setCodeErrors({ [error.side]: changeEmailErrorMessage(error.cause) });
@@ -150,9 +136,8 @@ function CodesStep({
   const resend = useMutation({
     mutationFn: () => resendEmailChangeCodes(newEmail),
     onSuccess: () => {
-      // New codes replace the old ones, including one already accepted.
+      // New codes replace the old ones.
       setCodes({ new: '', current: '' });
-      setConfirmed({ new: false, current: false });
       setCodeErrors({});
       countdown.restart();
     },
@@ -160,10 +145,10 @@ function CodesStep({
 
   const submit = () => {
     const errors: CodeErrors = {};
-    if (!confirmed.new && !emailCodeSchema.safeParse(codes.new).success) {
+    if (!emailCodeSchema.safeParse(codes.new).success) {
       errors.new = 'Enter the 6-digit code sent to your new email.';
     }
-    if (!confirmed.current && !emailCodeSchema.safeParse(codes.current).success) {
+    if (!emailCodeSchema.safeParse(codes.current).success) {
       errors.current = 'Enter the 6-digit code sent to your current email.';
     }
     setCodeErrors(errors);
@@ -176,30 +161,22 @@ function CodesStep({
   return (
     <>
       <Typography.Paragraph color="muted">
-        Enter both codes. Each email has its own, and they expire in one hour.
+        Enter both codes. Each email has its own, and they expire in 10 minutes.
       </Typography.Paragraph>
       <FormAlert message={error ? changeEmailErrorMessage(error) : null} />
       <FormAlert message={resend.error ? changeEmailErrorMessage(resend.error) : null} />
-      {confirmed.new ? (
-        <FormAlert status="success" message={`Code for ${newEmail} accepted.`} />
-      ) : (
-        <EmailCodeField
-          label={`Code sent to ${newEmail}`}
-          value={codes.new}
-          onChange={(code) => setCodes((state) => ({ ...state, new: code }))}
-          error={codeErrors.new}
-        />
-      )}
-      {confirmed.current ? (
-        <FormAlert status="success" message={`Code for ${currentEmail} accepted.`} />
-      ) : (
-        <EmailCodeField
-          label={`Code sent to ${currentEmail}`}
-          value={codes.current}
-          onChange={(code) => setCodes((state) => ({ ...state, current: code }))}
-          error={codeErrors.current}
-        />
-      )}
+      <EmailCodeField
+        label={`Code sent to ${newEmail}`}
+        value={codes.new}
+        onChange={(code) => setCodes((state) => ({ ...state, new: code }))}
+        error={codeErrors.new}
+      />
+      <EmailCodeField
+        label={`Code sent to ${currentEmail}`}
+        value={codes.current}
+        onChange={(code) => setCodes((state) => ({ ...state, current: code }))}
+        error={codeErrors.current}
+      />
       <View className="gap-3">
         <OnlineButton onPress={submit} isDisabled={verify.isPending}>
           {verify.isPending ? 'Checking…' : 'Confirm new email'}

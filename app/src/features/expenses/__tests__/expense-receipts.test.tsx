@@ -4,32 +4,25 @@ import { router } from 'expo-router';
 import { renderWithProviders } from '@/test/render';
 
 import { PrivateImageView } from '@/components/private-image';
-import { createSignedImageUrl } from '@/lib/private-images';
 
 import { fetchAttachments } from '../api';
 import { ExpenseReceipts } from '../components/expense-receipts';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('../api', () => ({
   ...jest.requireActual('../api'),
   fetchAttachments: jest.fn(),
-}));
-jest.mock('@/lib/private-images', () => ({
-  ...jest.requireActual('@/lib/private-images'),
-  createSignedImageUrl: jest.fn(),
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 
 const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const EXPENSE = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
-const PATH = `${APARTMENT}/${EXPENSE}/ffffffff-ffff-ffff-ffff-ffffffffffff.jpg`;
+const URL = `https://api.flatmate.test/files/receipts/${APARTMENT}/${EXPENSE}/photo?exp=1&sig=x`;
 
 const attachments = jest.mocked(fetchAttachments);
-const receiptUrl = jest.mocked(createSignedImageUrl);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  receiptUrl.mockResolvedValue('https://storage.example/signed/receipt.jpg');
 });
 
 describe('ExpenseReceipts', () => {
@@ -41,18 +34,15 @@ describe('ExpenseReceipts', () => {
   });
 
   it('opens a receipt in the viewer', async () => {
-    attachments.mockResolvedValue([
-      { id: '1', storage_path: PATH, created_at: '2026-11-13T09:00:00Z' },
-    ]);
+    attachments.mockResolvedValue([{ id: '1', url: URL, createdAt: '2026-11-13T09:00:00Z' }]);
     await renderWithProviders(<ExpenseReceipts apartmentId={APARTMENT} expenseId={EXPENSE} />);
     const user = userEvent.setup();
 
     await user.press(await screen.findByRole('button', { name: 'Open receipt 1' }));
 
-    expect(receiptUrl).toHaveBeenCalledWith('receipts', PATH);
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/apartments/[apartmentId]/photo',
-      params: { apartmentId: APARTMENT, bucket: 'receipts', path: PATH },
+      params: { apartmentId: APARTMENT, url: URL },
     });
   });
 
@@ -69,18 +59,9 @@ describe('ExpenseReceipts', () => {
 });
 
 describe('PrivateImageView', () => {
-  it('shows a private photo through a signed link', async () => {
-    await renderWithProviders(<PrivateImageView bucket="receipts" path={PATH} />);
+  it('shows a private photo through its signed link', async () => {
+    await renderWithProviders(<PrivateImageView url={URL} />);
 
     expect(await screen.findByLabelText('Photo')).toBeOnTheScreen();
-    expect(receiptUrl).toHaveBeenCalledWith('receipts', PATH);
-  });
-
-  it('explains when the link cannot be created, without the server message', async () => {
-    receiptUrl.mockRejectedValue({ status: 400, statusCode: '404', message: 'Object not found' });
-    await renderWithProviders(<PrivateImageView bucket="receipts" path={PATH} />);
-
-    expect(await screen.findByText('Could not show the photo.')).toBeOnTheScreen();
-    expect(screen.queryByText('Object not found')).not.toBeOnTheScreen();
   });
 });

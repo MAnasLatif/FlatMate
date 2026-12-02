@@ -7,7 +7,7 @@ import { fetchMutedPushCategories, setPushCategoryEnabled } from '../api';
 import { PushSettingsSection } from '../components/push-settings';
 import { withPushSetting } from '../preferences';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('@/features/auth/session-provider', () => ({
   useCurrentUserId: () => '11111111-1111-1111-1111-111111111111',
 }));

@@ -11,7 +11,7 @@ import { ApartmentSwitcher } from '../components/apartment-switcher';
 const FLAT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('../api', () => ({
   ...jest.requireActual('../api'),

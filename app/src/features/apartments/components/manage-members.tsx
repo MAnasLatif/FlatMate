@@ -133,7 +133,7 @@ function MemberCard({
   return (
     <Card>
       <Card.Body className="flex-row items-center gap-3">
-        <ProfileAvatar name={member.displayName} avatarPath={member.avatarPath} size="md" />
+        <ProfileAvatar name={member.displayName} avatarUrl={member.avatarUrl} size="md" />
         <View className="flex-1 gap-1">
           <Typography.Paragraph numberOfLines={1}>
             {nameOf(member)}

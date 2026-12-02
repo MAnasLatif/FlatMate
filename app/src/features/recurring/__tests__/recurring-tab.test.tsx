@@ -15,7 +15,7 @@ import { fetchTemplates, fetchWaitingBills, type RecurringTemplate } from '../ap
 const FLAT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ME = '11111111-1111-1111-1111-111111111111';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useLocalSearchParams: jest.fn() }));
 jest.mock('@/features/auth/session-provider', () => ({
@@ -62,7 +62,7 @@ const admin: Member = {
   leftReason: null,
   hiddenAt: null,
   displayName: 'Anas',
-  avatarPath: null,
+  avatarUrl: null,
 };
 
 const rent: RecurringTemplate = {

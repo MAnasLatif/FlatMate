@@ -1,93 +1,118 @@
-import type { RealtimeChannel } from '@supabase/supabase-js';
-
-import { supabase } from './supabase';
+import { apiUrl } from './api';
+import { sessionCookie } from './auth-client';
 
 /**
- * Listening to one change-event topic over Supabase Realtime (SRS section 7).
- * Events are private Broadcast messages sent by the database. Each says only
- * which kind of record changed, so the app refetches what it shows.
+ * Listening to one change-event topic (SRS section 7): `user:<id>` or
+ * `apartment:<id>`, over a WebSocket to the API. Each event says only which
+ * kinds of record changed, so the app refetches what it shows.
  */
 
 export type TopicHandlers = {
-  /** A change happened. `kind` is null when the message did not name one. */
+  /** A kind of record changed; null when the event names none the app knows. */
   onChange: (kind: string | null) => void;
   /**
-   * The channel is (re)joined. Events sent while it was not joined are lost,
-   * so data loaded before `before` (milliseconds since the epoch) may be stale.
+   * Listening (re)started: anything loaded before `before` (a timestamp, or
+   * Infinity after a dropped connection) may have missed events.
    */
   onCatchUp: (before: number) => void;
 };
 
-/** The kind a change event names, or null for anything else. */
-export function changeKindOf(payload: unknown): string | null {
-  if (typeof payload !== 'object' || payload === null || !('kind' in payload)) return null;
-  return typeof payload.kind === 'string' ? payload.kind : null;
+/** The kinds a change event names, or [null] for anything else. */
+export function changeKindsOf(data: unknown): (string | null)[] {
+  if (typeof data !== 'string') return [null];
+  try {
+    const message: unknown = JSON.parse(data);
+    if (
+      typeof message === 'object' &&
+      message !== null &&
+      'kinds' in message &&
+      Array.isArray(message.kinds)
+    ) {
+      const kinds = message.kinds.map((kind: unknown) => (typeof kind === 'string' ? kind : null));
+      return kinds.length > 0 ? kinds : [null];
+    }
+  } catch {
+    // Not an event; fall through.
+  }
+  return [null];
 }
 
-/**
- * The client keeps one channel per topic and hands back the existing one,
- * even while it is still leaving. So every listener of a topic shares one
- * channel, which is left only when the last listener stops, and a new
- * channel is not made until the old one has finished leaving. Two copies of
- * an apartment's screens can be open at once, such as its settings opened
- * from the apartment list over the apartment itself.
- */
+const PING_MS = 25_000;
+const MAX_BACKOFF_MS = 30_000;
+
+/** React Native's WebSocket takes headers, which carry the session cookie. */
+type NativeWebSocket = new (
+  url: string,
+  protocols?: string | string[],
+  options?: { headers: Record<string, string> },
+) => WebSocket;
+
 type Listening = {
   listeners: Set<TopicHandlers>;
-  channel: RealtimeChannel | null;
-  // On the first join, only data loaded before listening started can have
-  // missed an event. After a drop, everything loaded so far can have.
+  socket: WebSocket | null;
   missedBefore: number;
+  attempts: number;
+  retry: ReturnType<typeof setTimeout> | null;
+  ping: ReturnType<typeof setInterval> | null;
 };
 
+/**
+ * One socket per topic, shared by every listener of it and closed when the
+ * last one stops. Two copies of an apartment's screens can be open at once,
+ * such as its settings opened from the apartment list over the apartment.
+ */
 const listening = new Map<string, Listening>();
-const leaving = new Map<string, Promise<unknown>>();
 
-async function join(topic: string, current: Listening): Promise<void> {
-  try {
-    await leaving.get(topic);
-    await supabase.realtime.setAuth();
-  } catch {
-    // Screens still refresh on opening, on reconnect and on returning to the app.
-    console.warn('Could not start listening for changes.');
-    return;
-  }
+async function connect(topic: string, current: Listening): Promise<void> {
   if (listening.get(topic) !== current) return;
+  const url = apiUrl('/v1/realtime', { topic }).replace(/^http/, 'ws');
+  const cookie = await sessionCookie();
+  // Stopped while the cookie was read.
+  if (listening.get(topic) !== current) return;
+  const Socket = WebSocket as unknown as NativeWebSocket;
+  const socket = new Socket(url, undefined, { headers: cookie ? { cookie } : {} });
+  current.socket = socket;
 
-  current.channel = supabase
-    .channel(topic, { config: { private: true } })
-    .on('broadcast', { event: 'change' }, (message) => {
-      const kind = changeKindOf(message.payload);
+  socket.onopen = () => {
+    current.attempts = 0;
+    current.listeners.forEach((listener) => listener.onCatchUp(current.missedBefore));
+    current.ping = setInterval(() => socket.send('ping'), PING_MS);
+  };
+  socket.onmessage = (event: { data: unknown }) => {
+    if (event.data === 'pong') return;
+    for (const kind of changeKindsOf(event.data))
       current.listeners.forEach((listener) => listener.onChange(kind));
-    })
-    .subscribe((status) => {
-      if (listening.get(topic) !== current) return;
-      if (status === 'SUBSCRIBED') {
-        current.listeners.forEach((listener) => listener.onCatchUp(current.missedBefore));
-      } else {
-        // CHANNEL_ERROR, TIMED_OUT or CLOSED: the client rejoins by itself.
-        current.missedBefore = Number.POSITIVE_INFINITY;
-      }
-    });
+  };
+  socket.onclose = () => {
+    if (current.ping) clearInterval(current.ping);
+    current.ping = null;
+    current.socket = null;
+    if (listening.get(topic) !== current) return;
+    // After a drop, everything loaded so far may have missed something.
+    current.missedBefore = Number.POSITIVE_INFINITY;
+    const delay = Math.min(1000 * 2 ** current.attempts, MAX_BACKOFF_MS);
+    current.attempts += 1;
+    // Screens still refresh on opening, on reconnect and on returning to the app.
+    current.retry = setTimeout(() => void connect(topic, current), delay);
+  };
 }
 
-function leave(topic: string, channel: RealtimeChannel): void {
-  const done: Promise<unknown> = supabase.removeChannel(channel).finally(() => {
-    if (leaving.get(topic) === done) leaving.delete(topic);
-  });
-  leaving.set(topic, done);
-}
-
-/** Listens to a private topic and calls the handlers. Returns a function that stops listening. */
 export function subscribeToTopic(topic: string, handlers: TopicHandlers): () => void {
   let current = listening.get(topic);
   if (!current) {
-    current = { listeners: new Set(), channel: null, missedBefore: Date.now() };
+    current = {
+      listeners: new Set(),
+      socket: null,
+      // On the first connection, only data loaded before listening started can have missed an event.
+      missedBefore: Date.now(),
+      attempts: 0,
+      retry: null,
+      ping: null,
+    };
     listening.set(topic, current);
-    void join(topic, current);
+    void connect(topic, current);
   }
   current.listeners.add(handlers);
-
   const subscription = current;
   let stopped = false;
   return () => {
@@ -96,6 +121,8 @@ export function subscribeToTopic(topic: string, handlers: TopicHandlers): () => 
     subscription.listeners.delete(handlers);
     if (subscription.listeners.size > 0) return;
     listening.delete(topic);
-    if (subscription.channel) leave(topic, subscription.channel);
+    if (subscription.retry) clearTimeout(subscription.retry);
+    if (subscription.ping) clearInterval(subscription.ping);
+    subscription.socket?.close(1000, 'done');
   };
 }

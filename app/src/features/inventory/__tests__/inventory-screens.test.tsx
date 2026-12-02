@@ -33,7 +33,7 @@ const ZUBAIR = '22222222-2222-2222-2222-222222222222';
 const APARTMENT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 let mockCurrentUser = ANAS;
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -92,7 +92,7 @@ function member(userId: string, displayName: string, role: Member['role'] = 'mem
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 
@@ -247,7 +247,7 @@ it('lets an admin remove an item after confirming', async () => {
 
   await user.press(await screen.findByRole('button', { name: 'Remove item' }));
   await user.press(await screen.findByRole('button', { name: 'Remove' }));
-  await waitFor(() => expect(jest.mocked(removeInventoryItem).mock.calls[0]?.[0]).toBe('fridge'));
+  await waitFor(() => expect(jest.mocked(removeInventoryItem).mock.calls[0]?.[1]).toBe('fridge'));
   await waitFor(() => expect(router.back).toHaveBeenCalled());
 });
 
@@ -262,6 +262,7 @@ it('counts an expense towards an item from the expense', async () => {
 
   await waitFor(() =>
     expect(jest.mocked(linkInventoryCost).mock.calls[0]?.[0]).toEqual({
+      apartmentId: APARTMENT,
       expenseId: 'gas',
       itemId: 'fridge',
       kind: 'purchase',
@@ -280,7 +281,7 @@ it('shows the item an expense counts towards, and stops counting it', async () =
     await screen.findByRole('link', { name: 'Counts towards Fridge as maintenance' }),
   ).toBeOnTheScreen();
   await user.press(screen.getByRole('button', { name: 'Stop counting it' }));
-  await waitFor(() => expect(jest.mocked(unlinkInventoryCost).mock.calls[0]?.[0]).toBe('gas'));
+  await waitFor(() => expect(jest.mocked(unlinkInventoryCost).mock.calls[0]?.[1]).toBe('gas'));
 });
 
 it('shows nothing on an expense for a member who cannot link it, when it is not linked', async () => {
@@ -310,6 +311,7 @@ describe('adding a cost from an item', () => {
 
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(jest.mocked(linkInventoryCost).mock.calls[0]?.[0]).toEqual({
+      apartmentId: APARTMENT,
       expenseId: 'expense-1',
       itemId: 'fridge',
       kind: 'maintenance',

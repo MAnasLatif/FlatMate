@@ -22,7 +22,7 @@ import {
 const FLAT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ME = '11111111-1111-1111-1111-111111111111';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useLocalSearchParams: jest.fn() }));
 jest.mock('@/features/auth/session-provider', () => ({
@@ -68,7 +68,7 @@ const admin: Member = {
   leftReason: null,
   hiddenAt: null,
   displayName: 'Anas',
-  avatarPath: null,
+  avatarUrl: null,
 };
 
 beforeEach(() => {
@@ -126,7 +126,7 @@ it('renames a category when it is tapped, in the same drawer', async () => {
   await user.type(screen.getByTestId('category-name'), 'Food');
   await user.press(screen.getByTestId('category-save'));
 
-  expect(renameCategory).toHaveBeenCalledWith('c-1', 'Food');
+  expect(renameCategory).toHaveBeenCalledWith(FLAT, 'c-1', 'Food');
 });
 
 it('keeps Other as it is: it cannot be renamed or archived', async () => {
@@ -181,7 +181,7 @@ it("asks in the app's dialog before archiving a category", async () => {
   expect(archiveCategory).not.toHaveBeenCalled();
 
   await user.press(screen.getByRole('button', { name: 'Archive' }));
-  await waitFor(() => expect(jest.mocked(archiveCategory).mock.calls[0]?.[0]).toBe('c-1'));
+  await waitFor(() => expect(jest.mocked(archiveCategory).mock.calls[0]?.[1]).toBe('c-1'));
 });
 
 describe('reminders', () => {

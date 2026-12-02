@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useCurrentUserId } from '@/features/auth/session-provider';
 import type { PickedImage } from '@/lib/private-images';
 import { addMonths } from '@/lib/time';
 
@@ -49,13 +48,11 @@ export function useExpenses(
   monthStartDate: string,
   search: ExpenseSearch = NO_SEARCH,
 ) {
-  const userId = useCurrentUserId();
   return useInfiniteQuery({
     queryKey: expenseKeys.list(apartmentId, monthStartDate, search),
     queryFn: ({ pageParam }) =>
       fetchExpensesPage(
         apartmentId,
-        userId,
         monthStartDate,
         addMonths(monthStartDate, 1),
         pageParam,
@@ -119,7 +116,7 @@ export function useUploadReceipt(apartmentId: string) {
   const refresh = useRefreshMoney(apartmentId);
   return useMutation({
     mutationFn: (input: { expenseId: string; receipt: PickedImage }) =>
-      uploadReceipt(apartmentId, input.expenseId, input.receipt),
+      uploadReceipt(input.expenseId, input.receipt),
     onSuccess: refresh,
   });
 }

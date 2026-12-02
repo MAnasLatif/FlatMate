@@ -5,22 +5,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormAlert } from '@/components/form/form-alert';
 import { PrivateImageView } from '@/components/private-image';
-import { useApartmentId } from '@/features/apartments/hooks';
-import { isPrivateImageBucket } from '@/lib/private-images';
+import { getEnv } from '@/lib/env';
 
-/** A receipt or a piece of dispute evidence at full size. */
+/** A receipt, a payment proof or a piece of dispute evidence at full size. */
 export default function PhotoScreen() {
-  const apartmentId = useApartmentId();
-  const { bucket, path } = useLocalSearchParams<{ bucket?: string; path?: string }>();
+  const { url } = useLocalSearchParams<{ url?: string }>();
   const insets = useSafeAreaInsets();
-  // Storage only serves photos to people allowed to see them, so this only catches a malformed link.
+  // Only FlatMate's own signed links open here, never an address from elsewhere.
   const isValid =
-    isPrivateImageBucket(bucket) && typeof path === 'string' && path.startsWith(`${apartmentId}/`);
+    typeof url === 'string' && url.startsWith(`${getEnv().EXPO_PUBLIC_API_URL}/files/`);
 
   return (
     <View className="flex-1 gap-4 bg-background p-4" style={{ paddingBottom: insets.bottom + 16 }}>
       {isValid ? (
-        <PrivateImageView bucket={bucket} path={path} />
+        <PrivateImageView url={url} />
       ) : (
         <>
           <FormAlert message="This photo link is incomplete." />

@@ -24,7 +24,7 @@ export function useSaveQuickAdd(apartmentId: string) {
 export function useDeleteQuickAdd(apartmentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: deleteQuickAdd,
+    mutationFn: (templateId: string) => deleteQuickAdd(apartmentId, templateId),
     onSettled: () => queryClient.invalidateQueries({ queryKey: quickAddKeys.list(apartmentId) }),
   });
 }

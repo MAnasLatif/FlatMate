@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 /**
  * Statements and apartment reports for one settlement period (FR-10.2,
@@ -77,34 +77,44 @@ export type ApartmentReport = z.infer<typeof reportSchema>;
 /** How many periods the statements screen lists, newest first. */
 export const PERIODS_SHOWN = 24;
 
+/** The API sends camelCase keys; these schemas keep the names statements are built on. */
+function snakeKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(snakeKeys);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+      snakeKeys(inner),
+    ]),
+  );
+}
+
+/** The latest periods, newest first, for picking a statement. */
 export async function fetchStatementPeriods(apartmentId: string): Promise<StatementPeriod[]> {
-  const { data, error } = await supabase
-    .from('settlement_periods')
-    .select('id, starts_on, ends_on, state')
-    .eq('apartment_id', apartmentId)
-    .order('starts_on', { ascending: false })
-    .limit(PERIODS_SHOWN);
-  if (error) throw error;
-  return z.array(periodSchema).parse(data);
+  const { periods } = await api<{ periods: unknown[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/periods`,
+  );
+  return z.array(periodSchema).parse(snakeKeys(periods)).slice(0, PERIODS_SHOWN);
 }
 
+/** The signed-in user's statement for one period. */
 export async function fetchMyStatement(apartmentId: string, periodId: string): Promise<Statement> {
-  const { data, error } = await supabase.rpc('get_my_statement', {
-    p_apartment_id: apartmentId,
-    p_period_id: periodId,
-  });
-  if (error) throw error;
-  return statementSchema.parse(data);
+  const data = await api<unknown>(
+    'GET',
+    `/v1/apartments/${apartmentId}/periods/${periodId}/statement`,
+  );
+  return statementSchema.parse(snakeKeys(data));
 }
 
+/** The whole apartment's period, for admins. */
 export async function fetchApartmentReport(
   apartmentId: string,
   periodId: string,
 ): Promise<ApartmentReport> {
-  const { data, error } = await supabase.rpc('get_apartment_report', {
-    p_apartment_id: apartmentId,
-    p_period_id: periodId,
-  });
-  if (error) throw error;
-  return reportSchema.parse(data);
+  const data = await api<unknown>(
+    'GET',
+    `/v1/apartments/${apartmentId}/periods/${periodId}/report`,
+  );
+  return reportSchema.parse(snakeKeys(data));
 }

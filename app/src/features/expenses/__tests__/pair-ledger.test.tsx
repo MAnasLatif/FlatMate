@@ -15,7 +15,7 @@ import MembersScreen from '@/app/(app)/apartments/[apartmentId]/members';
 import { fetchPairBalances, fetchPairExpensesPage, type PairExpense } from '../api';
 import { PairLedger } from '../components/pair-ledger';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -186,7 +186,7 @@ describe('Members directory', () => {
     leftReason: leftAt ? 'left' : null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   });
 
   beforeEach(() => {

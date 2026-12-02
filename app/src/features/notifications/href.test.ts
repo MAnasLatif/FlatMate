@@ -1,6 +1,6 @@
 import { notificationHref } from './href';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 
 describe('notificationHref', () => {
   const apartmentId = 'apt';

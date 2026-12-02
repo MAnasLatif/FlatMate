@@ -42,13 +42,12 @@ export function ExpenseReceipts({
       {attachments.data.map((attachment, index) => (
         <PrivateImageThumbnail
           key={attachment.id}
-          bucket="receipts"
-          path={attachment.storage_path}
+          url={attachment.url}
           label={`Open receipt ${index + 1}`}
           onPress={() =>
             router.push({
               pathname: '/apartments/[apartmentId]/photo',
-              params: { apartmentId, bucket: 'receipts', path: attachment.storage_path },
+              params: { apartmentId, url: attachment.url ?? '' },
             })
           }
         />

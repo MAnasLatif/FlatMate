@@ -15,7 +15,7 @@ import {
 import { MemberActionsMenu } from '../components/member-actions-menu';
 import { MyRejoinInvites } from '../components/my-rejoin-invites';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), back: jest.fn() } }));
 jest.mock('@/features/auth/session-provider', () => ({
   useCurrentUserId: () => '11111111-1111-1111-1111-111111111111',
@@ -58,7 +58,7 @@ const arsal: Member = {
   leftReason: 'left',
   hiddenAt: null,
   displayName: 'Arsal',
-  avatarPath: null,
+  avatarUrl: null,
 };
 
 beforeEach(() => {

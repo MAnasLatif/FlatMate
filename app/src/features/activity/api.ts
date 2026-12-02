@@ -1,5 +1,5 @@
-import { supabase } from '@/lib/supabase';
-import type { Json } from '@/types/database';
+import { api } from '@/lib/api';
+import type { Json } from '@/lib/json';
 
 /** The filters of the timeline; null shows everything. */
 export const ACTIVITY_GROUPS = [
@@ -26,7 +26,7 @@ export type ActivityEntry = {
   /** Null when FlatMate did it on schedule, such as making an expense final. */
   actorId: string | null;
   entityType: string;
-  entityId: string;
+  entityId: string | null;
   action: string;
   details: Json;
   /** The record's name where it has one and still exists: an expense's title. */
@@ -46,25 +46,10 @@ export async function fetchActivityPage(
   filter: ActivityFilter,
   before: number | null,
 ): Promise<ActivityEntry[]> {
-  const { data, error } = await supabase.rpc('get_activity', {
-    p_apartment_id: apartmentId,
-    p_group: filter.group ?? undefined,
-    p_actor_id: filter.actorId ?? undefined,
-    p_before: before ?? undefined,
-    p_limit: ACTIVITY_PAGE_SIZE,
-  });
-  if (error) throw error;
-  return data.map((row) => ({
-    id: row.id,
-    createdAt: row.created_at,
-    actorId: row.actor_id,
-    entityType: row.entity_type,
-    entityId: row.entity_id,
-    action: row.action,
-    details: row.details,
-    subject: row.subject,
-    amountMinor: row.amount_minor,
-    personId: row.person_id,
-    counterpartyId: row.counterparty_id,
-  }));
+  const { activity } = await api<{ activity: ActivityEntry[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/activity`,
+    { query: { group: filter.group, actorId: filter.actorId, before, limit: ACTIVITY_PAGE_SIZE } },
+  );
+  return activity;
 }

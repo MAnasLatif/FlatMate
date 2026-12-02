@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 
-import { useCurrentUserId } from '@/features/auth/session-provider';
 import { useRefreshMoney } from '@/features/expenses/hooks';
 import type { PickedImage } from '@/lib/private-images';
 
@@ -34,11 +33,9 @@ export const paymentKeys = {
 };
 
 export function usePairPayments(apartmentId: string, counterpartyId: string) {
-  const userId = useCurrentUserId();
   return useInfiniteQuery({
     queryKey: paymentKeys.pair(apartmentId, counterpartyId),
-    queryFn: ({ pageParam }) =>
-      fetchPairPaymentsPage(apartmentId, userId, counterpartyId, pageParam),
+    queryFn: ({ pageParam }) => fetchPairPaymentsPage(apartmentId, counterpartyId, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) =>
       lastPage.length === PAIR_PAYMENTS_PAGE_SIZE ? pages.length : undefined,
@@ -78,7 +75,7 @@ export function usePaymentMutations(apartmentId: string) {
     }),
     addProof: useMutation({
       mutationFn: (input: { paymentId: string; image: PickedImage }) =>
-        addPaymentProof(apartmentId, input.paymentId, input.image),
+        addPaymentProof(input.paymentId, input.image),
       onSuccess: refresh,
     }),
     decline: useMutation({

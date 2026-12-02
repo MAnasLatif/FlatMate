@@ -13,7 +13,7 @@ import {
   upsertQueued,
 } from './offline-queue';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-secure-store', () => ({}));
 jest.mock('expo-sqlite/kv-store', () => ({}));
 
@@ -44,7 +44,7 @@ function member(userId: string, leftAt: string | null = null): Member {
     leftReason: null,
     hiddenAt: null,
     displayName: userId,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

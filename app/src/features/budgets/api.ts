@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 /**
  * A monthly cap on the apartment's spending, for everything (no category) or
@@ -16,36 +16,23 @@ export type Budget = {
 
 /** The budgets with the spending of the month starting on `month` (YYYY-MM-01). */
 export async function fetchBudgets(apartmentId: string, month: string): Promise<Budget[]> {
-  const { data, error } = await supabase.rpc('get_budgets', {
-    p_apartment_id: apartmentId,
-    p_month: month,
-  });
-  if (error) throw error;
-  return data.map((row) => ({
-    id: row.budget_id,
-    categoryId: row.category_id,
-    limitMinor: row.limit_minor,
-    spentMinor: row.spent_minor,
-  }));
+  const { budgets } = await api<{ budgets: Budget[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/budgets`,
+    { query: { month } },
+  );
+  return budgets;
 }
 
+/** Sets a monthly limit for a category, or for all spending with null. Admins only. */
 export async function setBudget(
   apartmentId: string,
   categoryId: string | null,
   limitMinor: number,
 ): Promise<void> {
-  const { error } = await supabase.rpc('set_budget', {
-    p_apartment_id: apartmentId,
-    p_limit_minor: limitMinor,
-    p_category_id: categoryId ?? undefined,
-  });
-  if (error) throw error;
+  await api('PUT', `/v1/apartments/${apartmentId}/budgets`, { body: { categoryId, limitMinor } });
 }
 
 export async function removeBudget(apartmentId: string, categoryId: string | null): Promise<void> {
-  const { error } = await supabase.rpc('remove_budget', {
-    p_apartment_id: apartmentId,
-    p_category_id: categoryId ?? undefined,
-  });
-  if (error) throw error;
+  await api('DELETE', `/v1/apartments/${apartmentId}/budgets`, { body: { categoryId } });
 }

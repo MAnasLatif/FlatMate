@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 import { isPushCategory, type PushCategory } from './preferences';
 import { placeUnread, type UnreadNotification } from './unread';
@@ -34,116 +34,82 @@ export type NotificationTarget = {
  */
 export const UNREAD_LIMIT = 500;
 
-const TARGET_COLUMNS = 'id, apartment_id, record_type, record_id, type';
-
-type TargetRow = {
-  id: string;
-  apartment_id: string;
-  record_type: string;
-  record_id: string | null;
-  type: string;
+/** A notification as the API sends it, with what the app needs to place it. */
+type ApiTarget = NotificationTarget & {
+  disputeExpenseId: string | null;
+  paymentPayerId: string | null;
+  paymentRecipientId: string | null;
 };
 
-function toTarget(row: TargetRow): NotificationTarget {
+function toTarget(row: ApiTarget): NotificationTarget {
   return {
     id: row.id,
-    apartmentId: row.apartment_id,
-    recordType: row.record_type as NotificationRecordType,
-    recordId: row.record_id,
+    apartmentId: row.apartmentId,
+    recordType: row.recordType,
+    recordId: row.recordId,
     type: row.type,
   };
 }
 
-/** One notification, or null when it is not the user's or no longer exists. */
+/** One notification, to open it; null when it is not the user's. */
 export async function fetchNotificationTarget(id: string): Promise<NotificationTarget | null> {
-  const { data, error } = await supabase
-    .from('notifications')
-    .select(TARGET_COLUMNS)
-    .eq('id', id)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? toTarget(data) : null;
+  try {
+    const { notification } = await api<{ notification: ApiTarget }>(
+      'GET',
+      `/v1/me/notifications/${id}`,
+    );
+    return toTarget(notification);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'notification_not_found') return null;
+    throw error;
+  }
 }
 
-/**
- * The signed-in user's unread notifications, newest first, each with what is
- * needed to mark it where it shows: the expense a dispute is about, and the
- * other person in a payment. RLS returns only the user's own notifications,
- * and only the disputes and payments they may see.
- */
+/** The user's unread notifications, newest first, placed where each one shows. */
 export async function fetchUnreadNotifications(userId: string): Promise<UnreadNotification[]> {
-  const { data, error } = await supabase
-    .from('notifications')
-    .select(TARGET_COLUMNS)
-    .is('read_at', null)
-    .order('created_at', { ascending: false })
-    .limit(UNREAD_LIMIT);
-  if (error) throw error;
-  const targets = data.map(toTarget);
-
-  const idsOf = (type: NotificationRecordType) => [
-    ...new Set(
-      targets.flatMap((item) => (item.recordType === type && item.recordId ? [item.recordId] : [])),
-    ),
-  ];
-  const disputeIds = idsOf('dispute');
-  const paymentIds = idsOf('payment');
-  const [disputes, payments] = await Promise.all([
-    disputeIds.length > 0
-      ? supabase.from('disputes').select('id, expense_id').in('id', disputeIds)
-      : null,
-    paymentIds.length > 0
-      ? supabase.from('payments').select('id, payer_id, recipient_id').in('id', paymentIds)
-      : null,
-  ]);
-  if (disputes?.error) throw disputes.error;
-  if (payments?.error) throw payments.error;
-
-  return placeUnread(targets, {
+  const { notifications } = await api<{ notifications: ApiTarget[] }>(
+    'GET',
+    '/v1/me/notifications/unread',
+  );
+  return placeUnread(notifications.map(toTarget), {
     userId,
-    disputes: (disputes?.data ?? []).map((row) => ({ id: row.id, expenseId: row.expense_id })),
-    payments: (payments?.data ?? []).map((row) => ({
-      id: row.id,
-      payerId: row.payer_id,
-      recipientId: row.recipient_id,
-    })),
+    disputes: notifications.flatMap((row) =>
+      row.recordType === 'dispute' && row.recordId && row.disputeExpenseId
+        ? [{ id: row.recordId, expenseId: row.disputeExpenseId }]
+        : [],
+    ),
+    payments: notifications.flatMap((row) =>
+      row.recordType === 'payment' && row.recordId && row.paymentPayerId && row.paymentRecipientId
+        ? [{ id: row.recordId, payerId: row.paymentPayerId, recipientId: row.paymentRecipientId }]
+        : [],
+    ),
   });
 }
 
-/** Marks the given notifications read. */
+/** Marks these notifications read; the user's other devices hear of it. */
 export async function markNotificationsRead(ids: string[]): Promise<void> {
-  const { error } = await supabase.rpc('mark_notifications_read', { p_ids: ids });
-  if (error) throw error;
+  await api('POST', '/v1/me/notifications/read', { body: { ids } });
 }
 
+/** Lets this device receive pushes for the signed-in user. */
 export async function registerPushToken(token: string, platform: 'android' | 'ios') {
-  const { error } = await supabase.rpc('register_push_token', {
-    p_token: token,
-    p_platform: platform,
-  });
-  if (error) throw error;
+  await api('PUT', '/v1/me/push-tokens', { body: { token, platform } });
 }
 
+/** Stops pushes to this device, at sign-out. */
 export async function unregisterPushToken(token: string) {
-  const { error } = await supabase.rpc('unregister_push_token', { p_token: token });
-  if (error) throw error;
+  await api('DELETE', '/v1/me/push-tokens', { body: { token } });
 }
 
-/** The push groups the user turned off; every other group is on. */
+/** The push groups the user turned off. */
 export async function fetchMutedPushCategories(): Promise<PushCategory[]> {
-  // Row-level security returns only the user's own rows.
-  const { data, error } = await supabase.from('notification_mutes').select('category');
-  if (error) throw error;
-  return data.map((row) => row.category).filter(isPushCategory);
+  const { muted } = await api<{ muted: string[] }>('GET', '/v1/me/push-preferences');
+  return muted.filter(isPushCategory);
 }
 
 export async function setPushCategoryEnabled(
   category: PushCategory,
   isEnabled: boolean,
 ): Promise<void> {
-  const { error } = await supabase.rpc('set_notification_push', {
-    p_category: category,
-    p_enabled: isEnabled,
-  });
-  if (error) throw error;
+  await api('PUT', `/v1/me/push-preferences/${category}`, { body: { enabled: isEnabled } });
 }

@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/render';
 
 import { fetchMyApartments, type MyApartment } from '../api';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), dismissAll: jest.fn() },

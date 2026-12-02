@@ -63,7 +63,7 @@ export function useDisputeActions(apartmentId: string, disputeId: string) {
       onSuccess: refresh,
     }),
     addEvidence: useMutation({
-      mutationFn: (image: PickedImage) => addEvidence(apartmentId, disputeId, image),
+      mutationFn: (image: PickedImage) => addEvidence(disputeId, image),
       onSuccess: refresh,
     }),
   };

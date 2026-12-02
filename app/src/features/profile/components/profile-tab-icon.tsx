@@ -16,7 +16,7 @@ export function ProfileTabIcon({ focused }: { focused: boolean }) {
     <View className={`rounded-full border-2 ${focused ? 'border-accent' : 'border-transparent'}`}>
       <ProfileAvatar
         name={profile.data?.display_name}
-        avatarPath={profile.data?.avatar_path}
+        avatarUrl={profile.data?.avatar_url}
         size="xs"
       />
     </View>

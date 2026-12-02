@@ -50,11 +50,7 @@ export function JoinRequests({ apartmentId }: { apartmentId: string }) {
           <Card key={request.id}>
             <Card.Body className="gap-3">
               <View className="flex-row items-center gap-3">
-                <ProfileAvatar
-                  name={request.displayName}
-                  avatarPath={request.avatarPath}
-                  size="sm"
-                />
+                <ProfileAvatar name={request.displayName} avatarUrl={request.avatarUrl} size="sm" />
                 <View className="flex-1">
                   <Typography.Paragraph>{name}</Typography.Paragraph>
                   <Typography.Paragraph type="body-xs" color="muted">

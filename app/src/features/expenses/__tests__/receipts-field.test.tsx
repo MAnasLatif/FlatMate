@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/render';
 
 import { ReceiptsField } from '../components/receipts-field';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('@/lib/private-images', () => ({
   ...jest.requireActual('@/lib/private-images'),
   pickImage: jest.fn(),

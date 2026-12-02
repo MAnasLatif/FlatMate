@@ -8,7 +8,7 @@ import { subscribeToTopic, type TopicHandlers } from '@/lib/realtime-topic';
 
 import { useApartmentChanges, useUserChanges } from '../hooks';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ useLocalSearchParams: jest.fn() }));
 jest.mock('@/lib/realtime-topic', () => ({ subscribeToTopic: jest.fn() }));
 jest.mock('@/features/apartments/api', () => ({
@@ -40,7 +40,7 @@ function member(leftAt: string | null): Member {
     leftReason: leftAt ? 'removed' : null,
     hiddenAt: null,
     displayName: 'Anas',
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

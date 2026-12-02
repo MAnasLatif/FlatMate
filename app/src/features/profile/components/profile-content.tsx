@@ -63,7 +63,7 @@ export function ProfileContent() {
       <ProfilePhoto
         userId={userId}
         name={profile.data.display_name}
-        avatarPath={profile.data.avatar_path}
+        avatarUrl={profile.data.avatar_url}
       />
       <NameSection userId={userId} currentName={profile.data.display_name} />
       <View className="flex-row items-center gap-3">

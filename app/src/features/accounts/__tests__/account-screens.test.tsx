@@ -26,7 +26,7 @@ const ANAS = '11111111-1111-1111-1111-111111111111';
 const FLAT = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const OTHER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 // The header's buttons are rendered in place, so tests can press them.
@@ -199,7 +199,7 @@ describe('AccountDetails', () => {
 
     await userEvent.setup().press(await screen.findByRole('button', { name: 'Make preferred' }));
 
-    expect(setPreferredAccount).toHaveBeenCalledWith(ANAS, 'acc-1');
+    expect(setPreferredAccount).toHaveBeenCalledWith('acc-1');
   });
 
   it('opens the edit form from the header', async () => {
@@ -255,7 +255,7 @@ describe('EditAccount', () => {
     await user.press(screen.getAllByRole('switch')[1]);
     await user.press(screen.getByRole('button', { name: 'Save account' }));
 
-    expect(createAccount).toHaveBeenCalledWith(ANAS, {
+    expect(createAccount).toHaveBeenCalledWith({
       kind: 'wallet',
       provider: 'JazzCash',
       accountTitle: 'Anas Latif',

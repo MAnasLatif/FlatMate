@@ -1,7 +1,6 @@
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { AuthApiError } from '@supabase/supabase-js';
 
-import { confirmEmailChangeCode, requestEmailChange } from '@/features/auth/api';
+import { confirmEmailChange, requestEmailChange } from '@/features/auth/api';
 import { renderWithProviders } from '@/test/render';
 
 import { ChangeEmail } from '../components/change-email';
@@ -9,7 +8,7 @@ import { ChangeEmail } from '../components/change-email';
 const CURRENT = 'anas@example.com';
 const NEW = 'new@example.com';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock('@/features/auth/session-provider', () => ({
   useSession: () => ({ session: { user: { email: 'anas@example.com' } } }),
@@ -17,7 +16,7 @@ jest.mock('@/features/auth/session-provider', () => ({
 jest.mock('@/features/auth/api', () => ({
   requestEmailChange: jest.fn(),
   resendEmailChangeCodes: jest.fn(),
-  confirmEmailChangeCode: jest.fn(),
+  confirmEmailChange: jest.fn(),
 }));
 // The countdown has its own tests; a ticking one would re-render the screen
 // in the middle of the test's interactions.
@@ -52,7 +51,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
   jest.mocked(requestEmailChange).mockResolvedValue();
-  jest.mocked(confirmEmailChangeCode).mockResolvedValue();
+  jest.mocked(confirmEmailChange).mockResolvedValue();
 });
 
 afterEach(() => {
@@ -98,18 +97,6 @@ describe('ChangeEmail', () => {
     expect(requestEmailChange).not.toHaveBeenCalled();
   });
 
-  it('says when another account already uses the email', async () => {
-    jest
-      .mocked(requestEmailChange)
-      .mockRejectedValue(new AuthApiError('exists', 422, 'email_exists'));
-
-    await typeNewEmail(NEW);
-
-    expect(
-      await screen.findByText('Another FlatMate account already uses this email.'),
-    ).toBeTruthy();
-  });
-
   it('asks for both codes before sending either', async () => {
     const user = await sendCodes();
 
@@ -119,6 +106,6 @@ describe('ChangeEmail', () => {
     expect(
       await screen.findByText('Enter the 6-digit code sent to your current email.'),
     ).toBeTruthy();
-    expect(confirmEmailChangeCode).not.toHaveBeenCalled();
+    expect(confirmEmailChange).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,9 @@
 import { Avatar } from 'heroui-native';
 
-import { useAvatarUrl } from '../hooks';
-
 type ProfileAvatarProps = {
   name: string | null | undefined;
-  avatarPath: string | null | undefined;
+  /** A link to the photo, from the API; null or undefined shows initials. */
+  avatarUrl: string | null | undefined;
   /**
    * HeroUI's sizes run from "sm" to "lg". "xs" is the tab bar icon and "xl" the
    * large photo on the profile screen.
@@ -25,8 +24,7 @@ export function initialsOf(name: string | null | undefined): string {
 }
 
 /** A person's photo, or their initials when there is no photo. */
-export function ProfileAvatar({ name, avatarPath, size = 'md' }: ProfileAvatarProps) {
-  const avatarUrl = useAvatarUrl(avatarPath);
+export function ProfileAvatar({ name, avatarUrl, size = 'md' }: ProfileAvatarProps) {
   const initials = initialsOf(name);
   const extra = size === 'xs' || size === 'xl' ? EXTRA_SIZES[size] : undefined;
 
@@ -36,7 +34,7 @@ export function ProfileAvatar({ name, avatarPath, size = 'md' }: ProfileAvatarPr
       className={extra?.root}
       alt={name ?? 'Profile photo'}
     >
-      {avatarUrl.data ? <Avatar.Image source={{ uri: avatarUrl.data }} /> : null}
+      {avatarUrl ? <Avatar.Image source={{ uri: avatarUrl }} /> : null}
       <Avatar.Fallback classNames={extra ? { text: extra.text } : undefined}>
         {initials || undefined}
       </Avatar.Fallback>

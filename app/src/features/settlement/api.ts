@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 export type Period = { id: string; startsOn: string; endsOn: string };
 
@@ -59,93 +59,45 @@ export type ClosedPeriod = Period & {
 
 export const CLOSED_PERIODS_PAGE_SIZE = 6;
 
+/** The open period and what the user would settle with each person now. */
 export async function fetchSettlementPreview(apartmentId: string): Promise<SettlementPreview> {
-  const [previewResult, periodResult] = await Promise.all([
-    supabase.rpc('get_settlement_preview', { p_apartment_id: apartmentId }),
-    supabase
-      .from('settlement_periods')
-      .select('id, starts_on, ends_on')
-      .eq('apartment_id', apartmentId)
-      .eq('state', 'open')
-      .maybeSingle(),
-  ]);
-  if (previewResult.error) throw previewResult.error;
-  if (periodResult.error) throw periodResult.error;
-  const period = periodResult.data
-    ? {
-        id: periodResult.data.id,
-        startsOn: periodResult.data.starts_on,
-        endsOn: periodResult.data.ends_on,
-      }
-    : null;
-  return {
-    period,
-    rows: previewResult.data.map((row) => ({
-      counterpartyId: row.counterparty_id,
-      oweMinor: row.owe_minor,
-      owedMinor: row.owed_minor,
-      heldOweMinor: row.held_owe_minor,
-      heldOwedMinor: row.held_owed_minor,
-    })),
-  };
+  return api<SettlementPreview>('GET', `/v1/apartments/${apartmentId}/settlement`);
 }
 
+/** What the user owes one person and is owed, item by item, and how much is covered. */
 export async function fetchPairObligations(
   apartmentId: string,
   counterpartyId: string,
 ): Promise<Obligation[]> {
-  const { data, error } = await supabase.rpc('get_my_pair_obligations', {
-    p_apartment_id: apartmentId,
-    p_counterparty_id: counterpartyId,
-  });
-  if (error) throw error;
-  return data.map((row) => ({
+  const { obligations } = await api<{
+    obligations: (Omit<Obligation, 'source' | 'date'> & { source: string; expenseDate: string })[];
+  }>('GET', `/v1/apartments/${apartmentId}/pairs/${counterpartyId}/obligations`);
+  return obligations.map((row) => ({
     // A source this version does not know still shows, with its title, but opens nothing.
     source: OBLIGATION_SOURCES.find((source) => source === row.source) ?? 'adjustment',
-    sourceId: row.source_id,
+    sourceId: row.sourceId,
     title: row.title,
-    date: row.expense_date,
-    direction: row.direction as Obligation['direction'],
-    amountMinor: row.amount_minor,
-    coveredMinor: row.covered_minor,
-    isHeld: row.is_held,
+    date: row.expenseDate,
+    direction: row.direction,
+    amountMinor: row.amountMinor,
+    coveredMinor: row.coveredMinor,
+    isHeld: row.isHeld,
   }));
 }
 
-/** Closed periods, newest first, with the closing balances the user may see. */
+/** Closed periods, newest first, with each pair's balance when they closed. */
 export async function fetchClosedPeriodsPage(
   apartmentId: string,
   page: number,
 ): Promise<ClosedPeriod[]> {
-  const from = page * CLOSED_PERIODS_PAGE_SIZE;
-  const { data, error } = await supabase
-    .from('settlement_periods')
-    .select(
-      'id, starts_on, ends_on, closed_at, open_dispute_count, balances:settlement_balances(member_a, member_b, final_minor, provisional_minor, disputed_minor)',
-    )
-    .eq('apartment_id', apartmentId)
-    .eq('state', 'closed')
-    .order('starts_on', { ascending: false })
-    .range(from, from + CLOSED_PERIODS_PAGE_SIZE - 1);
-  if (error) throw error;
-  return data.map((row) => ({
-    id: row.id,
-    startsOn: row.starts_on,
-    endsOn: row.ends_on,
-    // Closed periods always have both (settlement_periods_closed_valid).
-    closedAt: row.closed_at as string,
-    openDisputeCount: row.open_dispute_count as number,
-    balances: row.balances.map((balance) => ({
-      memberA: balance.member_a,
-      memberB: balance.member_b,
-      finalMinor: balance.final_minor,
-      provisionalMinor: balance.provisional_minor,
-      disputedMinor: balance.disputed_minor,
-    })),
-  }));
+  const { periods } = await api<{ periods: ClosedPeriod[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/periods/closed`,
+    { query: { page } },
+  );
+  return periods;
 }
 
-/** A time the user left or was removed from an apartment, with what they owed each person then. */
 export type MyExit = {
   id: string;
   apartmentId: string;
@@ -159,28 +111,8 @@ export type MyExit = {
 
 export const MY_EXITS_LIMIT = 20;
 
-/** The user's most recent exits, newest first. */
-export async function fetchMyExits(userId: string): Promise<MyExit[]> {
-  const { data, error } = await supabase
-    .from('member_exits')
-    .select(
-      'id, apartment_id, reason, exited_at, apartment:apartments!inner(name, currency), balances:member_exit_balances(counterparty_id, final_minor, provisional_minor, disputed_minor)',
-    )
-    .eq('user_id', userId)
-    .order('exited_at', { ascending: false })
-    .limit(MY_EXITS_LIMIT);
-  if (error) throw error;
-  return data.map((row) => ({
-    id: row.id,
-    apartmentId: row.apartment_id,
-    apartmentName: row.apartment.name,
-    currency: row.apartment.currency,
-    reason: row.reason as MyExit['reason'],
-    exitedAt: row.exited_at,
-    balances: row.balances.map((balance) => ({
-      counterpartyId: balance.counterparty_id,
-      payableMinor: balance.final_minor + balance.provisional_minor,
-      heldMinor: balance.disputed_minor,
-    })),
-  }));
+/** The apartments the user left or was removed from, with what was owed then. */
+export async function fetchMyExits(): Promise<MyExit[]> {
+  const { exits } = await api<{ exits: MyExit[] }>('GET', '/v1/me/exits');
+  return exits;
 }

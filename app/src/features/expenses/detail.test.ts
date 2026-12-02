@@ -4,7 +4,7 @@ import { formatDate } from '@/lib/time';
 import type { HistoryEvent } from './api';
 import { canEditExpense, describeHistoryEvent, describeStatus, historyReason } from './detail';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 
 const ZONE = 'Asia/Karachi';
 

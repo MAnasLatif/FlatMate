@@ -256,17 +256,12 @@ function PaymentContent({
             {proofs.map((item, index) => (
               <PrivateImageThumbnail
                 key={item.id}
-                bucket="payment-proofs"
-                path={item.storagePath}
+                url={item.url}
                 label={`Open proof ${index + 1}`}
                 onPress={() =>
                   router.push({
                     pathname: '/apartments/[apartmentId]/photo',
-                    params: {
-                      apartmentId: apartment.id,
-                      bucket: 'payment-proofs',
-                      path: item.storagePath,
-                    },
+                    params: { apartmentId: apartment.id, url: item.url ?? '' },
                   })
                 }
               />

@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
 
 import { fetchMyAccounts } from '@/features/accounts/api';
-import { signOut, updatePassword } from '@/features/auth/api';
+import { changePassword, signOut } from '@/features/auth/api';
 import { renderWithProviders } from '@/test/render';
 
 import { fetchProfile, type Profile, removeAvatar, updateDisplayName, uploadAvatar } from '../api';
@@ -15,7 +15,7 @@ import { NAME_AUTOSAVE_DELAY_MS, ProfileContent } from '../components/profile-co
 
 const ANAS = '11111111-1111-1111-1111-111111111111';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('@/features/notifications/push', () => ({ unregisterThisDevice: jest.fn() }));
@@ -25,7 +25,7 @@ jest.mock('@/features/auth/session-provider', () => ({
 }));
 jest.mock('@/features/auth/api', () => ({
   signOut: jest.fn(),
-  updatePassword: jest.fn(),
+  changePassword: jest.fn(),
 }));
 jest.mock('@/features/accounts/api', () => ({
   ...jest.requireActual('@/features/accounts/api'),
@@ -47,7 +47,7 @@ jest.mock('../api', () => ({
 const profile = (overrides: Partial<Profile> = {}): Profile => ({
   id: ANAS,
   display_name: 'Anas Latif',
-  avatar_path: null,
+  avatar_url: null,
   ...overrides,
 });
 
@@ -94,7 +94,7 @@ describe('ProfileContent', () => {
     await waitPastAutosave();
 
     expect(updateDisplayName).toHaveBeenCalledTimes(1);
-    expect(updateDisplayName).toHaveBeenCalledWith(ANAS, 'M Anas Latif');
+    expect(updateDisplayName).toHaveBeenCalledWith('M Anas Latif');
   });
 
   it('saves straight away when the field loses focus, and only once', async () => {
@@ -102,7 +102,7 @@ describe('ProfileContent', () => {
 
     await user.clear(nameInput);
     await user.type(nameInput, 'Anas', { submitEditing: true });
-    expect(updateDisplayName).toHaveBeenCalledWith(ANAS, 'Anas');
+    expect(updateDisplayName).toHaveBeenCalledWith('Anas');
 
     await waitPastAutosave();
 
@@ -118,7 +118,7 @@ describe('ProfileContent', () => {
       await view.unmount();
     });
 
-    expect(updateDisplayName).toHaveBeenCalledWith(ANAS, 'Anas L');
+    expect(updateDisplayName).toHaveBeenCalledWith('Anas L');
   });
 
   it('does not save an empty name and says how to fix it', async () => {
@@ -147,7 +147,7 @@ describe('ProfileContent', () => {
     await act(async () => onlineManager.setOnline(true));
     await waitPastAutosave();
 
-    expect(updateDisplayName).toHaveBeenCalledWith(ANAS, 'Anas');
+    expect(updateDisplayName).toHaveBeenCalledWith('Anas');
   });
 
   it('opens the photo picker when the avatar is tapped', async () => {
@@ -160,14 +160,18 @@ describe('ProfileContent', () => {
     await user.press(screen.getByRole('button', { name: 'Add a photo' }));
 
     expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    expect(uploadAvatar).toHaveBeenCalledWith(ANAS, {
+    expect(uploadAvatar).toHaveBeenCalledWith({
       uri: 'file:///photo.jpg',
       mimeType: 'image/png',
     });
   });
 
   it('offers to change or remove an existing photo', async () => {
-    jest.mocked(fetchProfile).mockResolvedValue(profile({ avatar_path: `${ANAS}/avatar` }));
+    jest
+      .mocked(fetchProfile)
+      .mockResolvedValue(
+        profile({ avatar_url: 'https://api.flatmate.test/files/avatars/a?exp=1&sig=x' }),
+      );
     const { user } = await renderProfile();
 
     await user.press(screen.getByRole('button', { name: 'Change or remove your photo' }));
@@ -176,7 +180,7 @@ describe('ProfileContent', () => {
     expect(await screen.findByText('Choose a new photo')).toBeTruthy();
 
     await user.press(screen.getByRole('button', { name: 'Remove photo' }));
-    expect(removeAvatar).toHaveBeenCalledWith(ANAS);
+    expect(removeAvatar).toHaveBeenCalledWith();
   });
 
   it('opens the change-password modal', async () => {
@@ -200,15 +204,16 @@ describe('ProfileContent', () => {
 
 describe('ChangePassword', () => {
   it('changes the password and closes the modal', async () => {
-    jest.mocked(updatePassword).mockResolvedValue();
+    jest.mocked(changePassword).mockResolvedValue();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderWithProviders(<ChangePassword />);
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
+    await user.type(screen.getByLabelText('Current password'), 'the-old-password');
     await user.type(screen.getByLabelText('New password'), 'a-new-password');
     await user.press(screen.getByRole('button', { name: 'Change password' }));
 
-    expect(updatePassword).toHaveBeenCalledWith('a-new-password');
+    expect(changePassword).toHaveBeenCalledWith('the-old-password', 'a-new-password');
     expect(router.back).toHaveBeenCalled();
     expect(Alert.alert).toHaveBeenCalledWith('Password changed', expect.any(String));
   });
@@ -217,10 +222,11 @@ describe('ChangePassword', () => {
     await renderWithProviders(<ChangePassword />);
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
+    await user.type(screen.getByLabelText('Current password'), 'the-old-password');
     await user.type(screen.getByLabelText('New password'), 'short');
     await user.press(screen.getByRole('button', { name: 'Change password' }));
 
-    expect(updatePassword).not.toHaveBeenCalled();
+    expect(changePassword).not.toHaveBeenCalled();
     expect(router.back).not.toHaveBeenCalled();
   });
 });

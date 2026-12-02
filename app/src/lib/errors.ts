@@ -40,25 +40,9 @@ export function isNetworkError(error: unknown): boolean {
   return message !== undefined && /network request failed|failed to fetch/i.test(message);
 }
 
-/**
- * Error codes that can succeed on a second try: serialization failure,
- * deadlock and statement timeout from Postgres; PostgREST's errors for
- * reaching the database (PGRST000 to PGRST003); and PGRST303, a token that
- * failed validation, usually because it expired while the app was in the
- * background. supabase-js refreshes the session before the next request, so
- * a retry goes out with a valid token. Every other code is the server's final
- * answer.
- */
-const TRANSIENT_CODES = new Set([
-  '40001',
-  '40P01',
-  '57014',
-  'PGRST000',
-  'PGRST001',
-  'PGRST002',
-  'PGRST003',
-  'PGRST303',
-]);
+// The API's codes for refusals worth retrying: another write to the same
+// apartment landed first, or the server failed.
+const TRANSIENT_CODES = new Set(['conflict_retry', 'internal']);
 
 /**
  * Whether trying the same request again could give a different answer. A
@@ -68,25 +52,16 @@ const TRANSIENT_CODES = new Set([
 export function isRetryableError(error: unknown): boolean {
   if (isNetworkError(error)) return true;
   const code = stringField(error, 'code');
-  if (code) return TRANSIENT_CODES.has(code);
-  const status = storageStatusOf(error);
-  if (status !== undefined && status >= 400 && status < 500) {
-    return status === 408 || status === 429;
-  }
-  return true;
+  if (code && TRANSIENT_CODES.has(code)) return true;
+  const status = httpStatusOf(error);
+  if (status !== undefined) return status >= 500 || status === 408 || status === 429;
+  // A timeout or an unexpected failure may pass; a refusal with a code will not.
+  return code === undefined;
 }
 
-/**
- * The status that explains a failed storage request. Storage answers some
- * failures with HTTP 400 and puts the real reason (such as 413) in statusCode,
- * so statusCode wins when present.
- */
-export function storageStatusOf(error: unknown): number | undefined {
+/** The HTTP status of a refused request, when there was one. */
+export function httpStatusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
-  if ('statusCode' in error && typeof error.statusCode === 'string') {
-    const parsed = Number.parseInt(error.statusCode, 10);
-    if (!Number.isNaN(parsed)) return parsed;
-  }
   if ('status' in error && typeof error.status === 'number') return error.status;
   return undefined;
 }

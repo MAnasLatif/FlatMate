@@ -33,6 +33,6 @@ export function receiptUploadErrorMessage(error: unknown): string {
   if (reason) return reason;
   return userErrorMessage(error, 'Could not upload the receipt. Please try again.', {
     ...EXPENSE_ERROR_MESSAGES,
-    receipt_not_uploaded: 'The receipt did not finish uploading. Please try again.',
+    empty_file: 'The receipt did not finish uploading. Please try again.',
   });
 }

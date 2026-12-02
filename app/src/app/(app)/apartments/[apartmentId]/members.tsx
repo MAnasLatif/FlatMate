@@ -188,11 +188,7 @@ function MembersList({
                   name={nameOf(member)}
                   onPress={member.userId === userId ? undefined : () => openLedger(member.userId)}
                 >
-                  <ProfileAvatar
-                    name={member.displayName}
-                    avatarPath={member.avatarPath}
-                    size="sm"
-                  />
+                  <ProfileAvatar name={member.displayName} avatarUrl={member.avatarUrl} size="sm" />
                   <View className="flex-1">
                     <Typography.Paragraph>{nameOf(member)}</Typography.Paragraph>
                     <Typography.Paragraph type="body-xs" color="muted">
@@ -268,7 +264,7 @@ function MemberRow({ member, isViewer, balance, onOpenLedger }: MemberRowProps) 
     <Card>
       <Card.Body className="flex-row items-center gap-3">
         <OpensLedger name={name} onPress={onOpenLedger}>
-          <ProfileAvatar name={member.displayName} avatarPath={member.avatarPath} size="md" />
+          <ProfileAvatar name={member.displayName} avatarUrl={member.avatarUrl} size="md" />
           <View className="flex-1 gap-1">
             <Typography.Paragraph>
               {name}

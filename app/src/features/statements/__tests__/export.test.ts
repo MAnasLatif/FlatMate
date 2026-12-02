@@ -6,7 +6,7 @@ import { fetchDisplayNames } from '@/features/profile/api';
 import { fetchApartmentReport, fetchMyStatement, type Statement } from '../api';
 import { exportPdf } from '../export';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-print', () => ({ printToFileAsync: jest.fn() }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 jest.mock('@/features/profile/api', () => ({ fetchDisplayNames: jest.fn() }));

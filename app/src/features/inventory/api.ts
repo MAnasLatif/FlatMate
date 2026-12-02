@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 /**
  * The apartment's shared inventory (FR-10.5). An item belongs to the flat or
@@ -54,54 +54,35 @@ export type ExpenseItemLink = { itemId: string; itemName: string; kind: CostKind
 
 /** The apartment's items by name, with their totals. */
 export async function fetchInventory(apartmentId: string): Promise<InventoryItem[]> {
-  const { data, error } = await supabase.rpc('get_inventory', { p_apartment_id: apartmentId });
-  if (error) throw error;
-  return data.map((row) => ({
-    id: row.id,
-    name: row.name,
-    notes: row.notes,
-    ownerType: row.owner_type as ItemOwnerType,
-    ownerId: row.owner_id,
-    condition: row.condition as ItemCondition,
-    status: row.status as ItemStatus,
-    createdAt: row.created_at,
-    purchaseMinor: row.purchase_minor,
-    maintenanceMinor: row.maintenance_minor,
-    costCount: row.cost_count,
-    hasProvisional: row.has_provisional,
-  }));
+  const { items } = await api<{ items: InventoryItem[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/inventory`,
+  );
+  return items;
 }
 
 /** The expenses linked to one item, newest first. */
-export async function fetchItemCosts(itemId: string): Promise<InventoryCost[]> {
-  const { data, error } = await supabase
-    .from('inventory_costs')
-    .select('expense_id, kind, expenses!inner(title, amount_minor, expense_date, status)')
-    .eq('item_id', itemId);
-  if (error) throw error;
-  return data
-    .map((row) => ({
-      expenseId: row.expense_id,
-      kind: row.kind as CostKind,
-      title: row.expenses.title,
-      amountMinor: row.expenses.amount_minor,
-      expenseDate: row.expenses.expense_date,
-      status: row.expenses.status as ExpenseStatus,
-    }))
-    .sort((a, b) => b.expenseDate.localeCompare(a.expenseDate));
+export async function fetchItemCosts(
+  apartmentId: string,
+  itemId: string,
+): Promise<InventoryCost[]> {
+  const { costs } = await api<{ costs: InventoryCost[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/inventory/${itemId}/costs`,
+  );
+  return costs;
 }
 
 /** The item an expense counts towards, or null. */
-export async function fetchExpenseItemLink(expenseId: string): Promise<ExpenseItemLink | null> {
-  const { data, error } = await supabase
-    .from('inventory_costs')
-    .select('item_id, kind, inventory_items!inner(name)')
-    .eq('expense_id', expenseId)
-    .maybeSingle();
-  if (error) throw error;
-  return data
-    ? { itemId: data.item_id, itemName: data.inventory_items.name, kind: data.kind as CostKind }
-    : null;
+export async function fetchExpenseItemLink(
+  apartmentId: string,
+  expenseId: string,
+): Promise<ExpenseItemLink | null> {
+  const { link } = await api<{ link: ExpenseItemLink | null }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/expenses/${expenseId}/item`,
+  );
+  return link;
 }
 
 /** Adds an item (no itemId) or changes one. Returns its id. */
@@ -110,41 +91,34 @@ export async function saveInventoryItem(
   input: InventoryItemInput,
   options: { itemId?: string; requestId?: string },
 ): Promise<string> {
-  const { data, error } = await supabase.rpc('save_inventory_item', {
-    p_apartment_id: apartmentId,
-    p_name: input.name,
-    p_owner_type: input.ownerType,
-    p_item_id: options.itemId,
-    p_owner_id: input.ownerId ?? undefined,
-    p_condition: input.condition,
-    p_status: input.status,
-    p_notes: input.notes ?? undefined,
-    p_request_id: options.requestId,
-  });
-  if (error) throw error;
-  return data;
+  const body = { ...input, clientRequestId: options.requestId ?? null };
+  const { id } = options.itemId
+    ? await api<{ id: string }>(
+        'PATCH',
+        `/v1/apartments/${apartmentId}/inventory/${options.itemId}`,
+        { body },
+      )
+    : await api<{ id: string }>('POST', `/v1/apartments/${apartmentId}/inventory`, { body });
+  return id;
 }
 
-export async function removeInventoryItem(itemId: string): Promise<void> {
-  const { error } = await supabase.rpc('remove_inventory_item', { p_item_id: itemId });
-  if (error) throw error;
+/** Removes an item; the expenses that counted towards it stay. Admins only. */
+export async function removeInventoryItem(apartmentId: string, itemId: string): Promise<void> {
+  await api('DELETE', `/v1/apartments/${apartmentId}/inventory/${itemId}`);
 }
 
-/** Counts an expense towards an item; one linked elsewhere moves here. */
+/** Counts an expense towards an item, as its purchase or upkeep. */
 export async function linkInventoryCost(input: {
+  apartmentId: string;
   expenseId: string;
   itemId: string;
   kind: CostKind;
 }): Promise<void> {
-  const { error } = await supabase.rpc('link_inventory_cost', {
-    p_expense_id: input.expenseId,
-    p_item_id: input.itemId,
-    p_kind: input.kind,
+  await api('PUT', `/v1/apartments/${input.apartmentId}/expenses/${input.expenseId}/item`, {
+    body: { itemId: input.itemId, kind: input.kind },
   });
-  if (error) throw error;
 }
 
-export async function unlinkInventoryCost(expenseId: string): Promise<void> {
-  const { error } = await supabase.rpc('unlink_inventory_cost', { p_expense_id: expenseId });
-  if (error) throw error;
+export async function unlinkInventoryCost(apartmentId: string, expenseId: string): Promise<void> {
+  await api('DELETE', `/v1/apartments/${apartmentId}/expenses/${expenseId}/item`);
 }

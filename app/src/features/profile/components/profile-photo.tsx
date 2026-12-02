@@ -20,11 +20,11 @@ import { ProfileAvatar } from './profile-avatar';
 export function ProfilePhoto({
   userId,
   name,
-  avatarPath,
+  avatarUrl,
 }: {
   userId: string;
   name: string | null;
-  avatarPath: string | null;
+  avatarUrl: string | null;
 }) {
   const upload = useUploadAvatar(userId);
   const remove = useRemoveAvatar(userId);
@@ -67,13 +67,13 @@ export function ProfilePhoto({
   return (
     <View className="items-center gap-3">
       <PressableFeedback
-        onPress={() => (avatarPath ? setSheetOpen(true) : void pickPhoto())}
+        onPress={() => (avatarUrl ? setSheetOpen(true) : void pickPhoto())}
         isDisabled={isDisabled}
         accessibilityRole="button"
-        accessibilityLabel={avatarPath ? 'Change or remove your photo' : 'Add a photo'}
+        accessibilityLabel={avatarUrl ? 'Change or remove your photo' : 'Add a photo'}
         accessibilityState={{ disabled: isDisabled, busy: isBusy }}
       >
-        <ProfileAvatar name={name} avatarPath={avatarPath} size="xl" />
+        <ProfileAvatar name={name} avatarUrl={avatarUrl} size="xl" />
         {isBusy ? (
           <View className="absolute inset-0 items-center justify-center rounded-4xl bg-black/40">
             <Spinner accessibilityLabel={upload.isPending ? 'Uploading photo' : 'Removing photo'} />

@@ -79,11 +79,11 @@ export function parseAmountRange(draft: AmountDraft, minorUnitDigits = 2): Amoun
 export function searchArguments(search: ExpenseSearch) {
   const query = search.query.trim();
   return {
-    p_member_id: search.memberId ?? undefined,
-    p_category_id: search.categoryId ?? undefined,
-    p_status: search.status ?? undefined,
-    p_min_minor: search.minMinor ?? undefined,
-    p_max_minor: search.maxMinor ?? undefined,
-    p_query: query === '' ? undefined : query.slice(0, MAX_QUERY_LENGTH),
+    memberId: search.memberId,
+    categoryId: search.categoryId,
+    status: search.status,
+    minMinor: search.minMinor,
+    maxMinor: search.maxMinor,
+    q: query === '' ? null : query.slice(0, MAX_QUERY_LENGTH),
   };
 }

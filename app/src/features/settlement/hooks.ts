@@ -42,5 +42,5 @@ export function useClosedPeriods(apartmentId: string) {
 }
 
 export function useMyExits(userId: string) {
-  return useQuery({ queryKey: settlementKeys.exits(userId), queryFn: () => fetchMyExits(userId) });
+  return useQuery({ queryKey: settlementKeys.exits(userId), queryFn: () => fetchMyExits() });
 }

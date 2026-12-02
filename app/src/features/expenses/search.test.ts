@@ -45,16 +45,16 @@ describe('activeFilterCount', () => {
 describe('searchArguments', () => {
   it('leaves out filters that are off, and trims the search', () => {
     expect(searchArguments(NO_SEARCH)).toEqual({
-      p_member_id: undefined,
-      p_category_id: undefined,
-      p_status: undefined,
-      p_min_minor: undefined,
-      p_max_minor: undefined,
-      p_query: undefined,
+      memberId: null,
+      categoryId: null,
+      status: null,
+      minMinor: null,
+      maxMinor: null,
+      q: null,
     });
     expect(searchArguments({ ...NO_SEARCH, query: '  gas ', minMinor: 0 })).toMatchObject({
-      p_query: 'gas',
-      p_min_minor: 0,
+      q: 'gas',
+      minMinor: 0,
     });
   });
 });

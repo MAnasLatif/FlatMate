@@ -13,32 +13,38 @@ export class EmailChangeCodeError extends Error {
 }
 
 type ConfirmBothCodesInput = {
-  emails: Record<EmailChangeSide, string>;
+  newEmail: string;
   codes: Record<EmailChangeSide, string>;
-  /** Codes already accepted. A code cannot be used twice, so these are skipped. */
-  confirmed: Record<EmailChangeSide, boolean>;
-  confirm: (email: string, code: string) => Promise<void>;
-  onConfirmed: (side: EmailChangeSide) => void;
+  confirm: (newEmail: string, codes: Record<EmailChangeSide, string>) => Promise<void>;
+};
+
+/** The API names which code it refused. */
+const REJECTED_SIDE: Record<string, EmailChangeSide> = {
+  invalid_current_code: 'current',
+  invalid_new_code: 'new',
 };
 
 /**
- * Confirms the email-change codes that are not confirmed yet, the new
- * address's first. The change happens once both are accepted, in any order.
+ * Confirms both email-change codes together; the change happens only when
+ * both are right. A refused code is reported with the side it came from.
  */
 export async function confirmBothCodes({
-  emails,
+  newEmail,
   codes,
-  confirmed,
   confirm,
-  onConfirmed,
 }: ConfirmBothCodesInput): Promise<void> {
-  for (const side of ['new', 'current'] as const) {
-    if (confirmed[side]) continue;
-    try {
-      await confirm(emails[side], codes[side]);
-    } catch (error) {
-      throw new EmailChangeCodeError(side, error);
-    }
-    onConfirmed(side);
+  try {
+    await confirm(newEmail, codes);
+  } catch (error) {
+    const code =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof error.code === 'string'
+        ? error.code
+        : '';
+    const side = REJECTED_SIDE[code];
+    if (side) throw new EmailChangeCodeError(side, error);
+    throw error;
   }
 }

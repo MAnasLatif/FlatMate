@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 
 /**
  * Debt simplification (FR-06.5): one step among three people. The debtor
@@ -25,74 +25,45 @@ export type DebtTransfer = DebtTransferStep & {
   answers: { userId: string; accepted: boolean }[];
 };
 
-/** Steps that would cut the number of transfers, among those the user is part of. */
+/** Chains the user is part of where one payment could replace two, largest first. */
 export async function fetchSuggestions(apartmentId: string): Promise<DebtTransferStep[]> {
-  const { data, error } = await supabase.rpc('get_debt_transfer_suggestions', {
-    p_apartment_id: apartmentId,
-  });
-  if (error) throw error;
-  return data.map((row) => ({
-    debtorId: row.debtor_id,
-    middleId: row.middle_id,
-    creditorId: row.creditor_id,
-    amountMinor: row.amount_minor,
-  }));
+  const { suggestions } = await api<{ suggestions: DebtTransferStep[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/debt-transfers/suggestions`,
+  );
+  return suggestions;
 }
 
-/** The simplifications the user can see, newest first: open ones and the last few closed. */
+/** The latest simplifications the user is part of (all of them for an admin), newest first. */
 export async function fetchDebtTransfers(apartmentId: string): Promise<DebtTransfer[]> {
-  const { data, error } = await supabase
-    .from('debt_transfers')
-    .select(
-      'id, debtor_id, middle_id, creditor_id, amount_minor, state, proposed_by, expires_at, created_at, debt_transfer_answers(user_id, accepted)',
-    )
-    .eq('apartment_id', apartmentId)
-    .order('created_at', { ascending: false })
-    .limit(30);
-  if (error) throw error;
-  return data.map((row) => ({
-    id: row.id,
-    debtorId: row.debtor_id,
-    middleId: row.middle_id,
-    creditorId: row.creditor_id,
-    amountMinor: row.amount_minor,
-    state: row.state as DebtTransferState,
-    proposedBy: row.proposed_by,
-    expiresAt: row.expires_at,
-    createdAt: row.created_at,
-    answers: row.debt_transfer_answers.map((answer) => ({
-      userId: answer.user_id,
-      accepted: answer.accepted,
-    })),
-  }));
+  const { transfers } = await api<{ transfers: DebtTransfer[] }>(
+    'GET',
+    `/v1/apartments/${apartmentId}/debt-transfers`,
+  );
+  return transfers;
 }
 
+/** Proposes a simplification; the proposer's acceptance is counted. */
 export async function proposeDebtTransfer(
   apartmentId: string,
   step: DebtTransferStep,
   requestId: string,
 ): Promise<string> {
-  const { data, error } = await supabase.rpc('propose_debt_transfer', {
-    p_apartment_id: apartmentId,
-    p_debtor_id: step.debtorId,
-    p_middle_id: step.middleId,
-    p_creditor_id: step.creditorId,
-    p_amount_minor: step.amountMinor,
-    p_client_request_id: requestId,
+  const { id } = await api<{ id: string }>('POST', `/v1/apartments/${apartmentId}/debt-transfers`, {
+    body: { ...step, clientRequestId: requestId },
   });
-  if (error) throw error;
-  return data;
+  return id;
 }
 
-/** Accepts or declines; returns the state afterwards. */
+/** Answers a proposal. Returns its state now: applied once all three accept. */
 export async function answerDebtTransfer(
   transferId: string,
   accept: boolean,
 ): Promise<DebtTransferState> {
-  const { data, error } = await supabase.rpc('answer_debt_transfer', {
-    p_transfer_id: transferId,
-    p_accept: accept,
-  });
-  if (error) throw error;
-  return data as DebtTransferState;
+  const { state } = await api<{ state: DebtTransferState }>(
+    'POST',
+    `/v1/debt-transfers/${transferId}/answer`,
+    { body: { accept } },
+  );
+  return state;
 }

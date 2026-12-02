@@ -37,7 +37,7 @@ const ZUBAIR = '22222222-2222-2222-2222-222222222222';
 const AJMAL = '33333333-3333-3333-3333-333333333333';
 let mockCurrentUser = ZUBAIR;
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: jest.fn(),
@@ -103,7 +103,7 @@ function member(userId: string, displayName: string): Member {
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 

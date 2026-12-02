@@ -23,7 +23,7 @@ import {
 import { Dashboard } from '../components/dashboard';
 import { NO_SEARCH } from '../search';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 const mockSetOptions = jest.fn();
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -120,7 +120,7 @@ function member(userId: string, displayName: string): Member {
     leftReason: null,
     hiddenAt: null,
     displayName,
-    avatarPath: null,
+    avatarUrl: null,
   };
 }
 
@@ -270,7 +270,6 @@ it("lists the month's expenses with their status and the user's share", async ()
   expect(await screen.findByText('Rs 66.67')).toBeOnTheScreen();
   expect(expensesPage).toHaveBeenCalledWith(
     apartment.id,
-    '11111111-1111-1111-1111-111111111111',
     thisMonth,
     addMonths(thisMonth, 1),
     0,
@@ -350,14 +349,7 @@ it('steps back a month, with no forward arrow on the current one', async () => {
 
   const lastMonth = addMonths(thisMonth, -1);
   expect(await screen.findByText(`No expenses in ${formatMonth(lastMonth)}`)).toBeOnTheScreen();
-  expect(expensesPage).toHaveBeenCalledWith(
-    apartment.id,
-    '11111111-1111-1111-1111-111111111111',
-    lastMonth,
-    thisMonth,
-    0,
-    NO_SEARCH,
-  );
+  expect(expensesPage).toHaveBeenCalledWith(apartment.id, lastMonth, thisMonth, 0, NO_SEARCH);
   expect(monthlyShare).toHaveBeenCalledWith(apartment.id, lastMonth);
   expect(screen.getByRole('button', { name: 'Next month' })).toBeOnTheScreen();
 });
@@ -396,7 +388,6 @@ describe('filters', () => {
 
     expect(expensesPage).toHaveBeenLastCalledWith(
       apartment.id,
-      '11111111-1111-1111-1111-111111111111',
       thisMonth,
       addMonths(thisMonth, 1),
       0,
@@ -427,7 +418,6 @@ describe('filters', () => {
 
     expect(expensesPage).toHaveBeenLastCalledWith(
       apartment.id,
-      '11111111-1111-1111-1111-111111111111',
       thisMonth,
       addMonths(thisMonth, 1),
       0,

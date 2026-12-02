@@ -34,7 +34,6 @@ export function useSharedAccounts(apartmentId: string, userId: string) {
 
 /** Changes to the user's accounts and where they are shared. Each refreshes the list. */
 export function useAccountMutations() {
-  const userId = useCurrentUserId();
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['accounts'] });
   return {
@@ -42,7 +41,7 @@ export function useAccountMutations() {
       mutationFn: (input: { accountId: string | null; account: AccountInput }) =>
         input.accountId
           ? updateAccount(input.accountId, input.account).then(() => input.accountId as string)
-          : createAccount(userId, input.account),
+          : createAccount(input.account),
       onSuccess: refresh,
     }),
     remove: useMutation({
@@ -50,7 +49,7 @@ export function useAccountMutations() {
       onSuccess: refresh,
     }),
     prefer: useMutation({
-      mutationFn: (accountId: string) => setPreferredAccount(userId, accountId),
+      mutationFn: (accountId: string) => setPreferredAccount(accountId),
       onSuccess: refresh,
     }),
     share: useMutation({

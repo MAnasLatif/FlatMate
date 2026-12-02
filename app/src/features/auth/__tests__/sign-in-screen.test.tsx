@@ -1,4 +1,3 @@
-import { AuthApiError } from '@supabase/supabase-js';
 import { screen, userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -53,7 +52,10 @@ it('signs in with the cleaned email address', async () => {
 
 it('explains wrong credentials without showing the server message', async () => {
   signIn.mockRejectedValue(
-    new AuthApiError('Invalid login credentials', 400, 'invalid_credentials'),
+    Object.assign(new Error('INVALID_EMAIL_OR_PASSWORD'), {
+      code: 'INVALID_EMAIL_OR_PASSWORD',
+      status: 401,
+    }),
   );
   await renderWithProviders(<SignInScreen />);
 
@@ -64,7 +66,9 @@ it('explains wrong credentials without showing the server message', async () => 
 });
 
 it('sends an unconfirmed account to the code screen', async () => {
-  signIn.mockRejectedValue(new AuthApiError('Email not confirmed', 400, 'email_not_confirmed'));
+  signIn.mockRejectedValue(
+    Object.assign(new Error('EMAIL_NOT_VERIFIED'), { code: 'EMAIL_NOT_VERIFIED', status: 403 }),
+  );
   await renderWithProviders(<SignInScreen />);
 
   await fillAndSubmit('anas@example.com', 'correct horse');

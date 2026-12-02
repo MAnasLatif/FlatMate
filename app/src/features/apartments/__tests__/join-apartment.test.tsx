@@ -9,7 +9,7 @@ import { JoinApartment } from '../components/join-apartment';
 
 const FLAT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
 jest.mock('@/features/auth/session-provider', () => ({
@@ -30,8 +30,8 @@ async function enterCode(code: string) {
 }
 
 describe('JoinApartment', () => {
-  it('joins with the code, written any way, and opens the apartment', async () => {
-    jest.mocked(joinApartment).mockResolvedValue({ status: 'joined', apartment_id: FLAT });
+  it('sends the code, written any way, and opens an apartment the user already belongs to', async () => {
+    jest.mocked(joinApartment).mockResolvedValue({ status: 'already_member', apartmentId: FLAT });
 
     await enterCode('7kq2 m9xd');
 
@@ -81,7 +81,7 @@ describe('JoinApartment errors', () => {
 describe('JoinApartment paste', () => {
   it('pastes the code from the clipboard and joins with it', async () => {
     jest.mocked(Clipboard.getStringAsync).mockResolvedValue('  7kq2-m9xd \n');
-    jest.mocked(joinApartment).mockResolvedValue({ status: 'joined', apartment_id: FLAT });
+    jest.mocked(joinApartment).mockResolvedValue({ status: 'already_member', apartmentId: FLAT });
     await renderWithProviders(<JoinApartment />);
     const user = userEvent.setup();
 

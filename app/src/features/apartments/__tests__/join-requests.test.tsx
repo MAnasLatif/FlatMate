@@ -18,7 +18,7 @@ import { MyJoinRequests } from '../components/my-join-requests';
 const FLAT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const REQUEST = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/auth-client', () => ({ authClient: {}, sessionCookie: async () => '' }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
 jest.mock('@/features/auth/session-provider', () => ({
@@ -39,9 +39,9 @@ describe('asking to join', () => {
   it('says the request was sent and does not open the apartment', async () => {
     jest.mocked(joinApartment).mockResolvedValue({
       status: 'requested',
-      request_id: REQUEST,
-      apartment_id: FLAT,
-      apartment_name: 'Flat 4B',
+      requestId: REQUEST,
+      apartmentId: FLAT,
+      apartmentName: 'Flat 4B',
     });
     await renderWithProviders(<JoinApartment />);
     const user = userEvent.setup();
@@ -101,7 +101,7 @@ describe('answering requests', () => {
         id: REQUEST,
         userId: '22222222-2222-2222-2222-222222222222',
         displayName: 'Zubair',
-        avatarPath: null,
+        avatarUrl: null,
         createdAt: '2026-11-14T10:00:00Z',
       },
     ]);
@@ -113,7 +113,7 @@ describe('answering requests', () => {
 
     await userEvent.setup().press(await screen.findByRole('button', { name: 'Let Zubair in' }));
 
-    expect(decideJoinRequest).toHaveBeenCalledWith(REQUEST, true);
+    expect(decideJoinRequest).toHaveBeenCalledWith(FLAT, REQUEST, true);
   });
 
   it('lets an admin decline', async () => {
@@ -121,7 +121,7 @@ describe('answering requests', () => {
 
     await userEvent.setup().press(await screen.findByRole('button', { name: 'Decline Zubair' }));
 
-    expect(decideJoinRequest).toHaveBeenCalledWith(REQUEST, false);
+    expect(decideJoinRequest).toHaveBeenCalledWith(FLAT, REQUEST, false);
   });
 
   it('says when another admin answered first', async () => {

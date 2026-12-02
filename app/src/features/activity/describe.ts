@@ -2,7 +2,7 @@ import type { Href } from 'expo-router';
 
 import { formatMoney } from '@/features/apartments/currencies';
 import { formatDate } from '@/lib/time';
-import type { Json } from '@/types/database';
+import type { Json } from '@/lib/json';
 
 import type { ActivityEntry } from './api';
 
@@ -299,13 +299,13 @@ export function activityHref(
       }
       return {
         pathname: '/apartments/[apartmentId]/expenses/[expenseId]',
-        params: { apartmentId, expenseId: entry.entityId },
+        params: { apartmentId, expenseId: entry.entityId ?? '' },
       };
     }
     case 'payment':
       return {
         pathname: '/apartments/[apartmentId]/payments/[paymentId]',
-        params: { apartmentId, paymentId: entry.entityId },
+        params: { apartmentId, paymentId: entry.entityId ?? '' },
       };
     case 'offset':
     case 'adjustment': {
@@ -332,20 +332,20 @@ export function activityHref(
     case 'deposit':
       return {
         pathname: '/apartments/[apartmentId]/deposits/[depositId]',
-        params: { apartmentId, depositId: entry.entityId },
+        params: { apartmentId, depositId: entry.entityId ?? '' },
       };
     case 'debt_transfer':
       return { pathname: '/apartments/[apartmentId]/simplify', params: { apartmentId } };
     case 'room':
       return {
         pathname: '/apartments/[apartmentId]/rooms/[roomId]',
-        params: { apartmentId, roomId: entry.entityId },
+        params: { apartmentId, roomId: entry.entityId ?? '' },
       };
     case 'inventory_item':
       // A removed item opens as not available.
       return {
         pathname: '/apartments/[apartmentId]/inventory/[itemId]',
-        params: { apartmentId, itemId: entry.entityId },
+        params: { apartmentId, itemId: entry.entityId ?? '' },
       };
   }
   if (!viewer.isAdmin) return null;
