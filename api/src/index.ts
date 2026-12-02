@@ -3,6 +3,9 @@ import { ZodError } from 'zod';
 
 import { apartmentRoutes } from './apartments/routes.ts';
 import { auth } from './auth/auth.ts';
+import { fileRoutes, uploadRoutes } from './files/routes.ts';
+import { apartmentMeRoutes, meRoutes, peopleRoutes } from './me/routes.ts';
+import { realtimeRoutes } from './realtime/routes.ts';
 import { meSettlementRoutes, settlementRoutes } from './settlement/routes.ts';
 import {
   accountPaymentRoutes,
@@ -32,6 +35,7 @@ const app = new Hono()
   })
   .get('/health', (c) => c.json({ ok: true }))
   .on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw))
+  .route('/files', fileRoutes)
   .use('/v1/*', requireUser)
   .route('/v1/apartments', apartmentRoutes)
   .route('/v1/apartments/:apartmentId', memberRoutes)
@@ -47,6 +51,11 @@ const app = new Hono()
   .route('/v1/accounts', accountPaymentRoutes)
   .route('/v1/apartments/:apartmentId', settlementRoutes)
   .route('/v1', meSettlementRoutes)
+  .route('/v1/me', meRoutes)
+  .route('/v1/people', peopleRoutes)
+  .route('/v1/apartments/:apartmentId', apartmentMeRoutes)
+  .route('/v1', uploadRoutes)
+  .route('/v1/realtime', realtimeRoutes)
   .route('/v1/join', joinRoutes)
   .route('/v1/me', myJoinRoutes)
   .route('/v1/me', myRejoinRoutes);

@@ -34,3 +34,12 @@ export function emitChanges(events: ChangeEvents): void {
     }),
   );
 }
+
+/** Closes someone's sockets on an apartment they left or were removed from. */
+export function disconnect(apartmentId: string, userId: string): void {
+  waitUntil(
+    hub(`apartment:${apartmentId}`)
+      .disconnect(userId)
+      .catch((error: unknown) => console.error('socket not closed', String(error))),
+  );
+}

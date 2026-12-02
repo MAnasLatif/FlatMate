@@ -1,6 +1,6 @@
 import { env, waitUntil } from 'cloudflare:workers';
 
-import { emitChanges, type ChangeEvents } from '../events/broadcast.ts';
+import { disconnect, emitChanges, type ChangeEvents } from '../events/broadcast.ts';
 import { changesFor, eventStatements, type AuditEvent } from '../events/record.ts';
 import { atomically, db, type Statement } from './db.ts';
 import { AppError } from './errors.ts';
@@ -41,6 +41,13 @@ function afterCommit(events: AuditEvent[], auditIds: number[], extra?: ChangeEve
     apartments: [...(changes.apartments ?? []), ...(extra?.apartments ?? [])],
     users: [...(changes.users ?? []), ...(extra?.users ?? [])],
   });
+  for (const event of events)
+    if (
+      event.entityType === 'member' &&
+      (event.action === 'left' || event.action === 'removed') &&
+      event.entityId
+    )
+      disconnect(event.apartmentId, event.entityId);
   if (auditIds.length > 0) waitUntil(deliverNotifications(auditIds));
 }
 
