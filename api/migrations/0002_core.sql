@@ -69,7 +69,8 @@ create table apartment_invites (
   id text primary key,
   apartment_id text not null references apartments (id) on delete cascade,
   code_hash text not null unique,
-  code text check (code is null or code glob '[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]-[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]'),
+  -- D1 limits GLOB patterns to 50 bytes, so the shape is checked in two parts.
+  code text check (code is null or (code glob '????-????' and code not glob '*[^0-9A-Z-]*')),
   created_by text references "user" (id) on delete set null,
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   expires_at text not null,
