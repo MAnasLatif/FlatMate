@@ -53,12 +53,14 @@ reset role;
 update public.apartments set timezone = 'Asia/Karachi' where id = pg_temp.v('flat')::uuid;
 
 -- The first period: Anas pays for groceries shared with Zubair. Then it is
--- moved into the past and closed, as the job does after its last day.
+-- moved into the past and closed, as the job does after its last day. It
+-- ends yesterday so the next period starts today: ending it earlier would let
+-- a settlement day fall in the gap, and the job would close a second period.
 select pg_temp.act_as(pg_temp.a());
 select public.post_expense(pg_temp.v('flat')::uuid, 'Groceries', 30000, pg_temp.today() - 15, 'equal',
   pg_temp.both(), pg_temp.anas_paid(30000));
 reset role;
-update public.settlement_periods set starts_on = pg_temp.today() - 30, ends_on = pg_temp.today() - 10
+update public.settlement_periods set starts_on = pg_temp.today() - 30, ends_on = pg_temp.today() - 1
 where apartment_id = pg_temp.v('flat')::uuid;
 select private.close_due_periods();
 insert into vals select 'first', id::text from public.settlement_periods
