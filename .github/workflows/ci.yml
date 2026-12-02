@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  # Lint, type-check and test each JavaScript project.
+  # Lint, type-check and test each project. The api tests run the Worker in
+  # workerd, with every D1 migration applied to a fresh local database.
   # A project is skipped until it has a package.json.
   project:
     name: ${{ matrix.project }}
@@ -21,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [app, web]
+        project: [app, web, api]
     steps:
       - uses: actions/checkout@v7
 
@@ -61,36 +62,3 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         working-directory: ${{ matrix.project }}
         run: npm test
-
-  # Apply all migrations to a fresh database and run the database tests.
-  # Skipped until `supabase init` has been run.
-  database:
-    name: supabase
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Check whether the backend is initialized
-        id: check
-        run: |
-          if [ -f supabase/config.toml ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "supabase/ has no config.toml yet. Skipping."
-          fi
-
-      - name: Set up the Supabase CLI
-        if: steps.check.outputs.ready == 'true'
-        uses: supabase/setup-cli@v3
-        with:
-          # Keep in step with the version in supabase/README.md. CLI majors
-          # change defaults and remove commands, so upgrade deliberately.
-          version: 3.1.0
-
-      - name: Start the database and apply migrations
-        if: steps.check.outputs.ready == 'true'
-        run: supabase db start
-
-      - name: Run database tests
-        if: steps.check.outputs.ready == 'true'
-        run: supabase test db

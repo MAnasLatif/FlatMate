@@ -7,6 +7,7 @@
     "build": "cf build",
     "deploy": "cf deploy",
     "check": "cf workers types && vp check",
+    "lint": "cf workers types && vp check",
     "format": "vp fmt",
     "test": "vp test",
     "typecheck": "cf workers types && vp check --no-fmt --no-lint"
