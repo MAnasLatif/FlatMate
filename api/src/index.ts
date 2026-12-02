@@ -3,6 +3,9 @@ import { ZodError } from 'zod';
 
 import { apartmentRoutes } from './apartments/routes.ts';
 import { auth } from './auth/auth.ts';
+import { runScheduled } from './jobs/index.ts';
+import { deliverPushes } from './notifications/push.ts';
+import { extrasRoutes } from './extras/routes.ts';
 import { recurringRoutes } from './recurring/routes.ts';
 import { apartmentDepositRoutes, depositRoutes } from './deposits/routes.ts';
 import { fileRoutes, uploadRoutes } from './files/routes.ts';
@@ -61,6 +64,7 @@ const app = new Hono()
   .route('/v1/apartments/:apartmentId', apartmentDepositRoutes)
   .route('/v1', depositRoutes)
   .route('/v1/apartments/:apartmentId', recurringRoutes)
+  .route('/v1/apartments/:apartmentId', extrasRoutes)
   .route('/v1/join', joinRoutes)
   .route('/v1/me', myJoinRoutes)
   .route('/v1/me', myRejoinRoutes);
@@ -69,11 +73,10 @@ export type AppType = typeof app;
 
 export default {
   fetch: app.fetch,
-  async scheduled() {
-    // Scheduled jobs land in phase 7.
+  async scheduled(controller) {
+    await runScheduled(controller.cron);
   },
-  async queue(batch: MessageBatch<PushJob>) {
-    // Push delivery lands in phase 7; nothing is acknowledged yet, so messages retry.
-    batch.retryAll();
+  async queue(batch) {
+    await deliverPushes(batch);
   },
 } satisfies ExportedHandler<Env, PushJob>;

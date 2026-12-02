@@ -61,21 +61,28 @@ async function deliverNotifications(auditIds: number[]): Promise<void> {
       )
       .bind(JSON.stringify(auditIds))
       .all<{ id: string; user_id: string }>();
-    if (results.length === 0) return;
-    emitChanges({
-      users: [...new Set(results.map((row) => row.user_id))].map((userId) => ({
-        userId,
-        kinds: ['notification'],
-      })),
-    });
-    // A queue batch holds at most 100 messages.
-    for (let start = 0; start < results.length; start += 100) {
-      await env.PUSH_QUEUE.sendBatch(
-        results.slice(start, start + 100).map((row) => ({ body: { notificationId: row.id } })),
-      );
-    }
+    await announceNotifications(results);
   } catch (error) {
     console.error('notifications not delivered', error instanceof Error ? error.message : error);
+  }
+}
+
+/** Sends the change event and queues the push for notifications just created. */
+export async function announceNotifications(
+  results: { id: string; user_id: string }[],
+): Promise<void> {
+  if (results.length === 0) return;
+  emitChanges({
+    users: [...new Set(results.map((row) => row.user_id))].map((userId) => ({
+      userId,
+      kinds: ['notification'],
+    })),
+  });
+  // A queue batch holds at most 100 messages.
+  for (let start = 0; start < results.length; start += 100) {
+    await env.PUSH_QUEUE.sendBatch(
+      results.slice(start, start + 100).map((row) => ({ body: { notificationId: row.id } })),
+    );
   }
 }
 
