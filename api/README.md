@@ -2,16 +2,16 @@
 
 The backend of FlatMate: one Cloudflare Worker written with [Hono](https://hono.dev), on Cloudflare's developer platform.
 
-| Piece | Cloudflare product | Binding |
-|---|---|---|
-| HTTP API and sign-in ([Better Auth](https://www.better-auth.com)) | Workers | — |
-| Every record | D1 (SQLite) | `DB` |
-| Receipts, payment proofs, dispute evidence, profile photos | R2, private | `FILES` |
-| Live change events to phones | Durable Objects with WebSocket hibernation | `HUB` |
-| Push delivery to Expo | Queues | `PUSH_QUEUE` |
-| Sign-in codes and invite emails | Email Service | `EMAIL` |
-| Brute-force limit on join codes | Rate limiting | `JOIN_LIMITER` |
-| Finalizing, settlement, reminders, repeatable bills | Cron Triggers | — |
+| Piece                                                             | Cloudflare product                         | Binding        |
+| ----------------------------------------------------------------- | ------------------------------------------ | -------------- |
+| HTTP API and sign-in ([Better Auth](https://www.better-auth.com)) | Workers                                    | —              |
+| Every record                                                      | D1 (SQLite)                                | `DB`           |
+| Receipts, payment proofs, dispute evidence, profile photos        | R2, private                                | `FILES`        |
+| Live change events to phones                                      | Durable Objects with WebSocket hibernation | `HUB`          |
+| Push delivery to Expo                                             | Queues                                     | `PUSH_QUEUE`   |
+| Sign-in codes and invite emails                                   | Email Service                              | `EMAIL`        |
+| Brute-force limit on join codes                                   | Rate limiting                              | `JOIN_LIMITER` |
+| Finalizing, settlement, reminders, repeatable bills               | Cron Triggers                              | —              |
 
 The configuration is `cloudflare.config.ts`, used by the [`cf` CLI](https://developers.cloudflare.com/cf/). There is no Wrangler file.
 
@@ -28,14 +28,14 @@ npm run dev
 
 `npm run dev` serves the API with local D1, R2, Durable Objects and Queues. Apply the schema to the local database with `npx cf d1 migrations apply <database id> --local`; `cf` takes the database's ID, not its name, so create the database first (see [Deploying](#deploying), step 2). The tests need none of this: each run starts from a fresh database with every migration applied. Point the app's `EXPO_PUBLIC_API_URL` at it with an address the phone can reach, such as your computer's LAN address.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Run the Worker locally |
+| Command                          | What it does                                                           |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`                    | Run the Worker locally                                                 |
 | `npm run lint` / `npm run check` | Generate binding types, then format check, lint and type check (Vite+) |
-| `npm run typecheck` | Type check only |
-| `npm test` | The tests, in workerd, against a fresh D1 with every migration applied |
-| `npm run format` | Format |
-| `npm run deploy` | Build and deploy (see [Deploying](#deploying)) |
+| `npm run typecheck`              | Type check only                                                        |
+| `npm test`                       | The tests, in workerd, against a fresh D1 with every migration applied |
+| `npm run format`                 | Format                                                                 |
+| `npm run deploy`                 | Build and deploy (see [Deploying](#deploying))                         |
 
 Run `node scripts/auth-schema.mjs` to print the SQL Better Auth needs; `migrations/0001_auth.sql` was made from it.
 
@@ -94,11 +94,11 @@ Steps that change a Cloudflare account. Read each command before running it, and
    npx cf deploy --secrets-file ../flatmate-secrets.env
    ```
 
-   | Secret | What it is |
-   |---|---|
-   | `BETTER_AUTH_SECRET` | 32 or more random characters (`openssl rand -hex 32`). Changing it signs everyone out. |
+   | Secret                                     | What it is                                                                                                              |
+   | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+   | `BETTER_AUTH_SECRET`                       | 32 or more random characters (`openssl rand -hex 32`). Changing it signs everyone out.                                  |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. The authorized redirect URI is `<PUBLIC_URL>/api/auth/callback/google`. Leave empty to turn Google off. |
-   | `EXPO_ACCESS_TOKEN` | Only if enhanced push security is on for the Expo project. |
+   | `EXPO_ACCESS_TOKEN`                        | Only if enhanced push security is on for the Expo project.                                                              |
 
 7. Set the app's `EXPO_PUBLIC_API_URL` to `PUBLIC_URL` for that environment, as EAS environment variables (see [app/README.md](../app/README.md)).
 
@@ -128,11 +128,11 @@ See what happened to recent notifications:
 npx cf d1 query <database id> --sql "select type, push_status, push_attempts, push_error, created_at from notifications order by created_at desc limit 20"
 ```
 
-| Status | Meaning |
-|---|---|
-| `pending` | Waiting in the queue. Still pending after a minute: check the queue consumer in the Worker's logs. |
-| `sent` | Expo accepted it for at least one device. |
-| `failed` | Expo refused it; `push_error` has the code, and the queue retries up to five times. |
+| Status    | Meaning                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `pending` | Waiting in the queue. Still pending after a minute: check the queue consumer in the Worker's logs.          |
+| `sent`    | Expo accepted it for at least one device.                                                                   |
+| `failed`  | Expo refused it; `push_error` has the code, and the queue retries up to five times.                         |
 | `skipped` | `no_device`, `muted`, `expired`, or `DeviceNotRegistered` (the app was uninstalled; its token was deleted). |
 
 - **`InvalidCredentials`** or **`MismatchSenderId`** in the logs (`push credentials rejected`): the FCM key in EAS is missing, or comes from a different Firebase project than `google-services.json`. Upload the right key and rebuild.
