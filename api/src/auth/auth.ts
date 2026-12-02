@@ -29,4 +29,6 @@ export function auth() {
   return instance;
 }
 
-export type Session = NonNullable<Awaited<ReturnType<ReturnType<typeof auth>['api']['getSession']>>>;
+export type Session = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof auth>['api']['getSession']>>
+>;
