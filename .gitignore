@@ -55,3 +55,6 @@ Thumbs.db
 
 # Impeccable design-skill working files (local only)
 .impeccable/
+
+# Cloudflare tooling cache
+.wrangler/

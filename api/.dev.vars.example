@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local development. Never commit the real file.
+BETTER_AUTH_SECRET=replace-with-32-or-more-random-characters
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+EXPO_ACCESS_TOKEN=
