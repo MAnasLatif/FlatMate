@@ -397,3 +397,21 @@ export async function openExpenseAmounts(
   }
   return [...open.values()];
 }
+
+/** What each debtor owes each creditor that can be paid now, for every pair with something owed. */
+export async function payableByPair(
+  apartmentId: string,
+): Promise<{ debtorId: string; creditorId: string; amountMinor: number }[]> {
+  const { results } = await db()
+    .prepare(
+      `select e.debtor_id as debtorId, e.creditor_id as creditorId,
+         sum(${SIGN} * e.amount_minor) as amountMinor
+       from ledger_entries e ${ENTRY_JOINS}
+       where e.apartment_id = ? and ${ENTRY_STATE} in ('provisional', 'final')
+       group by e.debtor_id, e.creditor_id
+       having sum(${SIGN} * e.amount_minor) > 0`,
+    )
+    .bind(apartmentId)
+    .all<{ debtorId: string; creditorId: string; amountMinor: number }>();
+  return results;
+}

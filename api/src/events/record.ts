@@ -113,6 +113,24 @@ function recipients(event: AuditEvent): Recipients[] {
           ...bothSides('adjustments', 'debtor_id', 'creditor_id', entityId),
         },
       ];
+    case 'debt_transfer.proposed':
+    case 'debt_transfer.declined':
+    case 'debt_transfer.lapsed':
+    case 'debt_transfer.applied':
+      return ['debtor_id', 'middle_id', 'creditor_id'].map((key) => ({
+        type,
+        recordType: 'debt_transfer',
+        ...one(detail(event, key), entityId),
+      }));
+    case 'settlement_period.closed':
+      return [
+        {
+          type,
+          recordType: 'settlement',
+          sql: `select user_id, ? as record_id from apartment_members where apartment_id = ? and left_at is null`,
+          params: [entityId, apartmentId],
+        },
+      ];
     case 'member.joined':
     case 'member.left':
     case 'member.removed': {
