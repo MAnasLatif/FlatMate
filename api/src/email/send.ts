@@ -6,6 +6,7 @@ const subjects: Record<OtpType, string> = {
   'sign-in': 'Your FlatMate sign-in code',
   'email-verification': 'Confirm your email for FlatMate',
   'forget-password': 'Reset your FlatMate password',
+  'change-email': 'Confirm your new email for FlatMate',
 };
 
 /** Sends a 6-digit code through Cloudflare Email Service. The code is the only personal detail in it. */

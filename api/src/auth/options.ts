@@ -2,7 +2,7 @@ import { expo } from '@better-auth/expo';
 import type { BetterAuthOptions } from 'better-auth';
 import { bearer, emailOTP } from 'better-auth/plugins';
 
-export type OtpType = 'sign-in' | 'email-verification' | 'forget-password';
+export type OtpType = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email';
 
 export type AuthDeps = {
   database: BetterAuthOptions['database'];
@@ -65,6 +65,8 @@ export function authOptions(deps: AuthDeps) {
         sendVerificationOnSignUp: true,
         overrideDefaultEmailVerification: true,
         storeOTP: 'hashed',
+        // A new address is confirmed with a code sent to it before it replaces the old one.
+        changeEmail: { enabled: true },
         async sendVerificationOTP({ email, otp, type }) {
           const sending = deps.sendCode(email, otp, type as OtpType);
           if (deps.background) deps.background(sending);
