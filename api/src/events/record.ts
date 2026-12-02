@@ -51,6 +51,18 @@ const expensePeople = (event: AuditEvent, recordId: unknown) => ({
   params: [recordId, ...Array(4).fill(event.entityId), event.apartmentId],
 });
 
+const paymentSide = (column: 'payer_id' | 'recipient_id', paymentId: unknown) => ({
+  sql: `select ${column} as user_id, id as record_id from payments where id = ?`,
+  params: [paymentId],
+});
+
+/** Both people on a two-sided record, each pointed at the other. */
+const bothSides = (table: 'offsets' | 'adjustments', a: string, b: string, recordId: unknown) => ({
+  sql: `select ${a} as user_id, ${b} as record_id from ${table} where id = ?
+    union all select ${b}, ${a} from ${table} where id = ?`,
+  params: [recordId, recordId],
+});
+
 /** The notifications an event causes (SRS section 8). Extended as each module lands. */
 function recipients(event: AuditEvent): Recipients[] {
   const type = `${event.entityType}.${event.action}`;
@@ -72,6 +84,35 @@ function recipients(event: AuditEvent): Recipients[] {
     case 'expense.collector_set':
       // The person asked to pay the bill, unless they set it themselves.
       return [{ type, recordType: 'expense', ...one(detail(event, 'collector_id'), entityId) }];
+    case 'payment.recorded':
+    case 'payment.proof_added':
+      return [{ type, recordType: 'payment', ...paymentSide('recipient_id', entityId) }];
+    case 'payment.declined':
+    case 'payment.decline_withdrawn':
+    case 'payment.confirmed_by_app_policy':
+      return [{ type, recordType: 'payment', ...paymentSide('payer_id', entityId) }];
+    case 'payment.voided':
+      return [
+        { type, recordType: 'payment', ...paymentSide('payer_id', entityId) },
+        { type, recordType: 'payment', ...paymentSide('recipient_id', entityId) },
+      ];
+    case 'offset.netted_off':
+      // Each side lands on their ledger with the other.
+      return [
+        {
+          type,
+          recordType: 'ledger',
+          ...bothSides('offsets', 'initiator_id', 'counterparty_id', entityId),
+        },
+      ];
+    case 'adjustment.recorded':
+      return [
+        {
+          type,
+          recordType: 'ledger',
+          ...bothSides('adjustments', 'debtor_id', 'creditor_id', entityId),
+        },
+      ];
     case 'member.joined':
     case 'member.left':
     case 'member.removed': {

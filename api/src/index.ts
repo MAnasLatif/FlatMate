@@ -3,6 +3,12 @@ import { ZodError } from 'zod';
 
 import { apartmentRoutes } from './apartments/routes.ts';
 import { auth } from './auth/auth.ts';
+import {
+  accountPaymentRoutes,
+  apartmentPaymentRoutes,
+  objectionRoutes,
+  paymentRoutes,
+} from './payments/routes.ts';
 import { categoryRoutes } from './categories/routes.ts';
 import { disputeRoutes, expenseDisputeRoutes } from './disputes/routes.ts';
 import { apartmentExpenseRoutes, expenseRoutes } from './expenses/routes.ts';
@@ -34,6 +40,10 @@ const app = new Hono()
   .route('/v1/expenses', expenseRoutes)
   .route('/v1/expenses', expenseDisputeRoutes)
   .route('/v1/disputes', disputeRoutes)
+  .route('/v1/apartments/:apartmentId', apartmentPaymentRoutes)
+  .route('/v1/payments', paymentRoutes)
+  .route('/v1/payment-objections', objectionRoutes)
+  .route('/v1/accounts', accountPaymentRoutes)
   .route('/v1/join', joinRoutes)
   .route('/v1/me', myJoinRoutes)
   .route('/v1/me', myRejoinRoutes);
