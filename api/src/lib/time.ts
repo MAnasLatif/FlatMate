@@ -112,12 +112,16 @@ export function midnightIn(date: IsoDate, timezone: string): Date {
   return new Date(wall - offsetMs(first, timezone));
 }
 
+/** The first local midnight at or after `instant` in `timezone`. */
+export function nextLocalMidnight(instant: number, timezone: string): string {
+  return midnightIn(addDays(todayIn(timezone, new Date(instant - 1)), 1), timezone).toISOString();
+}
+
 /**
  * When an objection window opened at `from` closes: `days` later, moved on to
  * the next local midnight, so a window always ends at the end of a day in the
  * apartment (SRS FR-05.1).
  */
 export function windowClosesAt(from: Date, days: number, timezone: string): string {
-  const end = new Date(from.getTime() + days * 86_400_000 - 1);
-  return midnightIn(addDays(todayIn(timezone, end), 1), timezone).toISOString();
+  return nextLocalMidnight(from.getTime() + days * 86_400_000, timezone);
 }
