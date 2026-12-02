@@ -47,3 +47,30 @@ export async function call(
   const text = await response.text();
   return { status: response.status, json: text ? JSON.parse(text) : null };
 }
+
+export const FLAT = {
+  name: 'Flat 4B',
+  currency: 'PKR',
+  timezone: 'Asia/Karachi',
+  settlementDay: 1,
+};
+
+/** Creates an apartment with `admin` as its admin. */
+export async function newApartment(admin: TestUser, overrides: object = {}): Promise<string> {
+  const { status, json } = await call(admin, 'POST', '/v1/apartments', { ...FLAT, ...overrides });
+  if (status !== 201) throw new Error(`apartment not created: ${status}`);
+  return json.id as string;
+}
+
+/** Brings `person` into the apartment the way the app does: code, request, approval. */
+export async function join(admin: TestUser, apartmentId: string, person: TestUser): Promise<void> {
+  const { json: code } = await call(admin, 'GET', `/v1/apartments/${apartmentId}/join-code`);
+  const { json: asked } = await call(person, 'POST', '/v1/join', { code: code.code });
+  const decided = await call(
+    admin,
+    'POST',
+    `/v1/apartments/${apartmentId}/join-requests/${asked.requestId}/decision`,
+    { approve: true },
+  );
+  if (decided.status !== 204) throw new Error(`join not approved: ${decided.status}`);
+}
