@@ -2,7 +2,7 @@
 
 An open-source app for sharing flat expenses. Roommates record shared costs, split them fairly, see who owes whom, resolve disagreements, and settle up each month.
 
-> **Status: Phases 0 to 3 done.** The Android app and the Supabase backend cover expenses, disputes, payments, settlement, repeatable bills, reports, deposits, inventory, rooms, offline use and debt simplification. The release work has started: the website is built in `web/`. Next are the store releases. See the [roadmap](#roadmap).
+> **Status: Phases 0 to 3 done.** The Android app and its backend cover expenses, disputes, payments, settlement, repeatable bills, reports, deposits, inventory, rooms, offline use and debt simplification. The release work has started: the website is built in `web/`, and the backend has moved to Cloudflare. Next are deploying it and the store releases. See the [roadmap](#roadmap).
 
 ## What it does
 
@@ -22,20 +22,20 @@ FlatMate does not move money, connect to bank accounts or verify transfers. It k
 | Path | Contents |
 |---|---|
 | [app/](app/) | The mobile application (Expo, React Native, TypeScript) |
-| [supabase/](supabase/) | Backend: migrations, security policies, database functions, Edge Functions |
+| [api/](api/) | Backend: a Cloudflare Worker with the API, sign-in, D1 migrations, photos, live updates, push and scheduled jobs |
 | [web/](web/) | Public marketing website (Next.js) |
-| [docs/](docs/) | Requirements, architecture and user flows |
+| [docs/](docs/) | Requirements, architecture, user flows and testing |
 | [.github/](.github/) | CI workflows, issue and pull request templates |
 
 ## Tech stack
 
 - **Mobile:** Expo, React Native, TypeScript, Expo Router, HeroUI Native
-- **Backend:** Supabase (Auth, PostgreSQL, Storage, Realtime, Edge Functions, pg_cron)
+- **Backend:** Cloudflare Workers with Hono and Better Auth, D1, R2, Durable Objects, Queues, Cron Triggers, Email Service
 - **Website:** Next.js
 
 ## Getting started
 
-You will need Node.js (current LTS), npm, Docker and the [Supabase CLI](https://supabase.com/docs/guides/cli) for the local backend, and Android Studio or Xcode to run the app on a device or emulator.
+You will need Node.js (current LTS) and npm, and Android Studio or Xcode to run the app on a device or emulator. The backend runs locally with the `cf` CLI, installed with the `api/` project.
 
 To run the mobile app:
 
@@ -46,7 +46,7 @@ cp .env.example .env
 npm start
 ```
 
-More detail is in the [app README](app/README.md). Backend setup, local and hosted, is in the [supabase README](supabase/README.md). To understand the project first, start with the [requirements](docs/SRS.md) and the [architecture overview](docs/ARCHITECTURE.md).
+More detail is in the [app README](app/README.md). Backend setup, local and deployed, is in the [api README](api/README.md). To understand the project first, start with the [requirements](docs/SRS.md) and the [architecture overview](docs/ARCHITECTURE.md).
 
 ## Documentation
 

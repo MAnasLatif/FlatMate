@@ -20,7 +20,7 @@ Read these so your change fits the project:
 1. [README.md](README.md) for the overview and layout.
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the parts connect.
 3. [AGENTS.md](AGENTS.md) for the engineering standards. It is written for AI coding agents, and the same standards apply to everyone.
-4. The README in the folder you will work in: [app/](app/README.md), [supabase/](supabase/README.md) or [web/](web/README.md).
+4. The README in the folder you will work in: [app/](app/README.md), [api/](api/README.md) or [web/](web/README.md).
 
 ### Working with an AI coding agent
 
@@ -46,11 +46,11 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) with the area a
 
 ```
 feat(app): add split preview to the expense form
-fix(supabase): enforce admin check when rotating invite codes
+fix(api): enforce admin check when rotating invite codes
 docs: explain settlement carry-forward
 ```
 
-Common types are `feat`, `fix`, `docs`, `refactor`, `test`, `chore` and `ci`. Scopes are `app`, `supabase`, `web`, `docs` and `repo`.
+Common types are `feat`, `fix`, `docs`, `refactor`, `test`, `chore` and `ci`. Scopes are `app`, `api`, `web`, `docs` and `repo`.
 
 ### Checks
 
@@ -62,7 +62,7 @@ npm run typecheck
 npm test
 ```
 
-Run them from inside `app/` or `web/`. Database changes are tested with `supabase test db` from the repository root.
+Run them from inside `app/`, `api/` or `web/`. The API's tests run the Worker locally against a fresh database, so they need no account.
 
 ## What a good pull request looks like
 
@@ -74,8 +74,8 @@ Run them from inside `app/` or `web/`. Database changes are tested with `supabas
 
 ### Database changes
 
-- Change the schema only by adding a new migration file in `supabase/migrations/`. Never edit a migration that has already been merged.
-- Every table holding apartment data needs row-level security policies, and those policies need tests.
+- Change the schema only by adding a new migration file in `api/migrations/`. Never edit a migration that has already been merged.
+- Every route that reads or writes apartment data checks the caller's membership and role, and has tests calling it as a member, a former member and a stranger.
 - Explain in the pull request how a destructive change would be recovered from.
 
 ### Money

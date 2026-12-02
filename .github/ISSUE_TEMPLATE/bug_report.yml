@@ -13,7 +13,7 @@ body:
       label: Area
       options:
         - Mobile app
-        - Backend (Supabase)
+        - Backend (API on Cloudflare)
         - Website
         - Documentation
     validations:

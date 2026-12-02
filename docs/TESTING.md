@@ -4,16 +4,20 @@ How FlatMate is tested, and the record of the last full test pass. Requirements 
 
 ## 1. Automated tests
 
-| Suite | Where | Command | Last result (2026-11-24) |
+| Suite | Where | Command | Last result |
 |---|---|---|---|
-| App unit and component tests (Jest, React Native Testing Library) | `app/src/**/*.test.ts(x)` | `cd app && npm test` | 795 passed (2026-11-27) |
-| App lint and types | `app/` | `npm run lint`, `npx tsc --noEmit` | Clean |
-| Database tests (pgTAP): RLS, money arithmetic, every function and job | `supabase/tests/database/` | `npx supabase@3.1.0 db reset` then `npx supabase@3.1.0 test db` | 960 passed in 49 files (2026-11-25) |
-| Database lint | local stack | `npx supabase@3.1.0 db lint --level warning` | Two known warnings (unused loop variables in `generate_invite_code` and `charge_due_recurring`) |
+| App unit and component tests (Jest, React Native Testing Library) | `app/src/**/*.test.ts(x)` | `cd app && npm test` | 776 passed (2026-12-02) |
+| App lint and types | `app/` | `npm run lint`, `npm run typecheck` | Clean (2026-12-02) |
+| API tests (Vitest in workerd): every route as members, former members and strangers; money arithmetic; jobs; push delivery; auth flows | `api/test/` | `cd api && npm test` | 62 passed in 22 files (2026-12-02) |
+| API format, lint and types | `api/` | `npm run lint` | Clean (2026-12-02) |
 
-CI runs the app, Supabase and web checks on every pull request. Run `db reset` before the database tests if end-to-end scripts have left data in the local stack.
+CI runs the app, api and web checks on every pull request. Each API test run starts from a fresh local D1 with every migration applied, and a stand-in Expo push service, so it needs no account or network.
+
+The API's tests replace the 960 pgTAP tests of the Supabase backend. They cover the same rules through the HTTP routes rather than one test per database function, so a rule not exercised by a route test is a gap to fill as features change.
 
 ## 2. Device test pass, 2026-11-24
+
+This pass ran against the Supabase backend, before the move to Cloudflare (SRS decision 13.9). It has not been repeated on the new API yet; see section 5.
 
 ### Setup
 
@@ -144,13 +148,14 @@ HeroUI Native 1.1 made `BottomSheet` a native sheet (TrueSheet). Every sheet was
 
 ## 5. Not covered yet
 
-- **Need setup not yet done:** Google sign-in (OAuth client) and invite emails (Resend secrets).
+- **The Cloudflare API on a device:** the app has not been run against a deployed Worker yet. The next device pass does that, after deploying (`api/README.md`), with a new development build (the app gained `expo-network`).
+- **Need setup not yet done:** Google sign-in (OAuth client) and a verified Email Service sender domain.
 - **iOS:** there is no iOS simulator or build yet.
 - **Push delivery of reminders** on a phone. Event pushes were checked on 2026-11-27, with the build from the new EAS project `@anaslatif.dev/flatmate` (package `dev.manaslatif.flatmate`, Firebase project `flatmate-111`) on an emulator against the hosted project: a join request, a member joining and an expense that includes the user each arrived within a minute.
 
 ## 6. Running the device pass again
 
 1. Build or reuse an EAS development build (`npx eas-cli build -p android --profile development`) and install it on two emulators or phones.
-2. Point Metro at the backend you want: `app/.env.local` (local stack) wins over `app/.env` (hosted). Use the local stack to fast-forward deadlines by moving `finalize_after` or period dates and calling the job functions.
+2. Point Metro at the API you want: `app/.env.local` (local `cf dev`) wins over `app/.env` (deployed). Against a local API, fast-forward deadlines by moving `finalize_after` or period dates in the local D1, then wait for the cron or call the job from a test.
 3. Walk through the tables above with two or three accounts, and add rows for anything new.
 4. Record the date, build, backend and results here, replacing the older pass.

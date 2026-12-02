@@ -200,7 +200,7 @@ flowchart LR
 
 ## 7. Profile
 
-- Name (saves itself) and photo; email and password changes (codes); **Receiving accounts** (add, share per apartment, preferred, swipe to edit or delete); **Notifications** (push on or off by group); **Leave apartment** (shows what is still owed first); sign out (clears everything saved on the phone).
+- Name (saves itself) and photo; email change (a code from the new address and one from the current, entered together); password change (current password, then the new one; other devices are signed out); **Receiving accounts** (add, share per apartment, preferred, swipe to edit or delete); **Notifications** (push on or off by group); **Leave apartment** (shows what is still owed first); sign out (clears everything saved on the phone).
 
 ## 8. Moving between apartments
 

@@ -25,19 +25,19 @@ There is no task list. Work on what the user asks for; the remaining phase of wo
 | Path | What it is |
 |---|---|
 | [app/](app/) | The mobile application: Expo, React Native, TypeScript. This is the product. |
-| [supabase/](supabase/) | The backend: database migrations, RLS policies, Postgres functions, Edge Functions, seed data, database tests. |
+| [api/](api/) | The backend: one Cloudflare Worker (Hono) with Better Auth, the D1 migrations, R2 photos, the realtime hub, the push queue, scheduled jobs and their tests. |
 | [web/](web/) | The public marketing website (Next.js). It presents the app and sends people to the stores. It has no accounts and handles no user data. |
 | [docs/](docs/) | All project documentation: the SRS, the architecture, the user flows and testing. There are no other documents. |
 | [.github/](.github/) | CI workflows, issue and pull request templates. |
 
-`app/` and `web/` are independent projects, each with its own `package.json` and lockfile. There is no shared workspace, and none should be added until two projects need to share real code.
+`app/`, `api/` and `web/` are independent projects, each with its own `package.json` and lockfile. There is no shared workspace, and none should be added until two projects need to share real code.
 
-The repository started as a scaffold. A folder without a `package.json` (or, for the backend, without `supabase/config.toml`) has not been initialized yet, and the layouts described in each folder's README are targets, not existing files. Check what exists before you rely on it.
+The repository started as a scaffold. A folder without a `package.json` has not been initialized yet, and the layouts described in each folder's README are targets, not existing files. Check what exists before you rely on it.
 
 ## Stack
 
 - **Mobile:** Expo, React Native, TypeScript in strict mode, Expo Router with typed routes, HeroUI Native for components, Expo Notifications for push.
-- **Backend:** Supabase: Auth, PostgreSQL with row-level security, Storage, Edge Functions, scheduled jobs.
+- **Backend:** Cloudflare: a Worker with Hono and Better Auth, D1 (SQLite), R2, Durable Objects for live updates, Queues for push, Cron Triggers, Email Service. Configured in `api/cloudflare.config.ts` with the `cf` CLI; there is no Wrangler file.
 - **Website:** Next.js with TypeScript.
 - **Package manager:** npm, with the lockfile committed.
 
@@ -49,7 +49,7 @@ Every task is done in one of these roles. Pick the one that matches the work. A 
 
 **Planner.** For anything large, cross-cutting or ambiguous. Read the relevant SRS sections, find the open decisions, and produce a short plan broken into steps that can each be tested on their own. Writes no code until the plan is agreed.
 
-**Backend engineer** (`supabase/`). Owns the schema, RLS policies, Postgres functions, Edge Functions and scheduled jobs. Treats the database as the place where rules are enforced: authorization, money arithmetic and state transitions are decided here, never trusted from a client.
+**Backend engineer** (`api/`). Owns the D1 schema, the Worker's routes and services, authorization, the realtime hub, push delivery and scheduled jobs. Treats the server as the place where rules are enforced: authorization, money arithmetic and state transitions are decided in the Worker and guarded by D1 constraints and triggers, never trusted from a client.
 
 **Mobile engineer** (`app/`). Owns screens, navigation, components and client-side state. Builds on what the backend exposes, keeps business rules out of the UI layer, and tests on Android first.
 
@@ -79,12 +79,17 @@ Skills are packaged instructions for one technology or kind of task, written by 
 | `vercel-react-native-skills` | Writing or reviewing React Native components, lists, animations or anything performance-sensitive. |
 | `react-native-testing` | Writing, reviewing or fixing component tests with React Native Testing Library. |
 
-**Backend (`supabase/`)**
+**Backend (`api/`)**
 
 | Skill | Load it when |
 |---|---|
-| `supabase` | Doing anything with Supabase: Auth, Storage, Edge Functions, cron, the client library, the CLI, or local development. |
-| `supabase-postgres-best-practices` | Before writing or changing anything in the database: tables, column types, migrations, indexes, RLS policies, functions or queries. |
+| `cloudflare` | Choosing or using a Cloudflare product: Workers, D1, R2, Durable Objects, Queues, Cron Triggers, Email Service. |
+| `cf-cli` | Running the `cf` CLI: local development, deploying, D1 migrations, creating resources. |
+| `workers-best-practices` | Writing or reviewing Worker code. |
+| `durable-objects` | Changing the realtime hub (`api/src/realtime/`). |
+| `cloudflare-email-service` | Changing how email is sent. |
+
+These come from Cloudflare's skills, installed per user; `skills-lock.json` still records the Supabase skills from before the move, which can be removed once these are added at project level.
 
 **Website (`web/`)**
 
@@ -115,7 +120,8 @@ Skills are general advice written for every project. Where a skill disagrees wit
 
 - **Package manager:** use npm, whatever the skill's examples use.
 - **Folder layout:** follow [app/README.md](app/README.md), not a layout a skill suggests.
-- **Server code:** the backend is Supabase. Do not add Expo API routes or server code inside `app/`, even though the Expo skills describe them.
+- **Server code:** the backend is the Worker in `api/`. Do not add Expo API routes or server code inside `app/`, even though the Expo skills describe them.
+- **Cloudflare CLI:** use `cf`, not Wrangler, except for the commands `cf` does not have yet (such as `wrangler tail`).
 - **UI components:** use HeroUI Native. Do not bring in another component library because a skill recommends it.
 - **Install scripts:** do not pipe a remote script into a shell (`curl ... | bash`), even when a skill tells you to. Install the package with npm and follow its official documentation.
 - **Diagrams:** Archify writes standalone HTML into `.archify/`, which is not committed. Diagrams inside the Markdown documentation stay as Mermaid so they render on GitHub. Use `archify` when the user asks for it, not as a replacement for those.
@@ -176,7 +182,7 @@ These come from the SRS and are the rules most expensive to get wrong. They appl
 - **Splits always add up exactly.** Equal, percentage and fixed splits must sum to the expense total, with leftover minor units distributed by a deterministic, documented rule. Payer contributions must sum to the paid amount. The server validates this. The client may preview it but is never the authority.
 - **Balances are derived, not stored as a mutable number.** They come from ledger entries created by expenses, payer contributions, payments, offsets and adjustments. No `balance` column that gets overwritten.
 - **Posted financial records are immutable.** Editing a posted expense creates a new version. Correcting something settled creates a linked adjustment or reversal. Closed periods stay exactly as they were.
-- **Financial writes are atomic.** Posting, reversing, settling and resolving disputes happen inside transactional Postgres functions, so partial state can never be observed.
+- **Financial writes are atomic.** Posting, reversing, settling and resolving disputes each run as one D1 batch through `writeApartment`, behind the apartment's version guard, so partial state can never be observed and every check holds at commit.
 - **Anything that can be retried is idempotent.** Payment submissions carry idempotency keys. Recurring charges are unique per template and billing period. Scheduled jobs and notifications can run twice without doing their work twice.
 - **Variable recurring bills never get an invented amount.** The system prompts an admin and waits for the real figure.
 - **Statuses mean what they say.** Keep `recorded`, `provisional`, `disputed` and `final` distinct in data and in the UI. A payment nobody objected to becomes `confirmed_by_app_policy`, which is not bank verification, and no admin action can certify a transfer.
@@ -210,23 +216,23 @@ Accessibility is part of the work: screen-reader labels, sufficient contrast, ad
 
 ### Security and privacy
 
-No secret ever goes in the repository: no API keys, tokens, passwords or service-role keys, in code, tests, docs or commit history. Secrets come from environment variables or managed secret storage, and each project keeps an `.env.example` with names only. Anything shipped in the mobile app or prefixed `EXPO_PUBLIC_` or `NEXT_PUBLIC_` is public. The Supabase service-role key never leaves server-side code.
+No secret ever goes in the repository: no API keys, tokens, passwords or service-role keys, in code, tests, docs or commit history. Secrets come from environment variables or managed secret storage, and each project keeps an `.env.example` with names only. Anything shipped in the mobile app or prefixed `EXPO_PUBLIC_` or `NEXT_PUBLIC_` is public. Worker secrets (`BETTER_AUTH_SECRET` and the rest in `api/.dev.vars.example`) never leave the Worker.
 
-Authorization is enforced on the server. Every apartment-scoped table has RLS policies that check membership and role, and hiding a button is not access control. Grant the least privilege that works. Validate all untrusted input at the boundary where it arrives, including Edge Function payloads, RPC arguments, uploaded files and responses from external services. Guard against the usual attacks for each surface: injection, XSS and CSRF on the web, unsafe uploads, and brute-forcing of join codes, which need rate limiting.
+Authorization is enforced on the server. Every apartment route checks the caller's membership and role in the Worker before it reads or writes (`asMember`, `asAdmin`, `asHistory`), and hiding a button is not access control. Grant the least privilege that works. Validate all untrusted input at the boundary where it arrives, including request bodies and query strings (validated with zod), uploaded files and responses from external services. Guard against the usual attacks for each surface: injection, XSS and CSRF on the web, unsafe uploads, and brute-forcing of join codes, which need rate limiting.
 
 Treat personal and financial data carefully. Receiving-account details are private by default and visible only when the owner shares them. Receipts and payment proofs live in private buckets behind signed URLs. Never ask for banking passwords, PINs or OTPs. Collect only the data a feature needs, and keep account identifiers and other personal details out of logs, analytics, error messages and push notification text.
 
-When a change touches authentication, permissions, RLS, payments or sensitive data, review its security impact deliberately and say what you checked.
+When a change touches authentication, permissions, payments or sensitive data, review its security impact deliberately and say what you checked.
 
 ### Data and APIs
 
-Schema changes happen only through versioned migration files in `supabase/migrations/`. Never edit a migration that has been applied anywhere shared: add a new one. Before a destructive change (dropping or rewriting columns, tables or data), understand what depends on it and how it would be recovered, and get approval.
+Schema changes happen only through versioned migration files in `api/migrations/`. Never edit a migration that has been applied anywhere shared: add a new one. Before a destructive change (dropping or rewriting columns, tables or data), understand what depends on it and how it would be recovered, and get approval.
 
-Keep contracts consistent and predictable across RPC functions and Edge Functions: validated inputs, structured errors, meaningful status codes. Expose a deliberate shape to clients instead of leaking internal table structure. Paginate anything that can grow, such as expense feeds, ledgers and notifications. Use transactions where several writes must succeed together, and think about concurrent writers before assuming a sequence is safe. Calls to external services need timeouts, sensible retries and a defined behavior when the service is down.
+Keep contracts consistent and predictable across the API's routes: validated inputs, structured errors (`{ "error": "<code>" }`), meaningful status codes. Expose a deliberate shape to clients instead of leaking internal table structure. Paginate anything that can grow, such as expense feeds, ledgers and notifications. Use transactions where several writes must succeed together, and think about concurrent writers before assuming a sequence is safe. Calls to external services need timeouts, sensible retries and a defined behavior when the service is down.
 
 Index for the queries the app really makes, and optimize a query once it is shown to be slow.
 
-The app is event-driven ([SRS section 7](docs/SRS.md#7-offline-use-and-live-updates)). Every write that changes data another member, or the same user on another device, can see must send a change event, either by writing `audit_events` in the same transaction or through `private.emit_change`, and the app's event router (`app/src/features/sync/changes.ts`) must map the new event kind to the cache keys it refreshes. Events carry only the kind of record that changed, never ids, amounts or personal details. The app never polls.
+The app is event-driven ([SRS section 7](docs/SRS.md#7-offline-use-and-live-updates)). Every write that changes data another member, or the same user on another device, can see must send a change event, by returning the activity it records (`events`, which `commit` stores in `audit_events` in the same batch) or through `emitChanges`, and the app's event router (`app/src/features/sync/changes.ts`) must map the new event kind to the cache keys it refreshes. Events carry only the kind of record that changed, never ids, amounts or personal details. The app never polls.
 
 ### Performance
 
@@ -238,7 +244,7 @@ Handle expected failures gracefully and give the user a clear message plus a way
 
 ### Testing
 
-Add or update tests for the behavior you change. Use unit tests for isolated logic, above all the money arithmetic. Use integration tests where pieces meet, including database tests for RLS policies and Postgres functions. Use end-to-end tests for the critical journeys where practical. Cover the failure paths and edge cases as well as the success case: rounding remainders, excluded members, duplicate submissions, a restricted member calling the API directly.
+Add or update tests for the behavior you change. Use unit tests for isolated logic, above all the money arithmetic. Use integration tests where pieces meet: the API's tests call its routes in workerd against a fresh D1, as members, former members and strangers. Use end-to-end tests for the critical journeys where practical. Cover the failure paths and edge cases as well as the success case: rounding remainders, excluded members, duplicate submissions, a restricted member calling the API directly.
 
 Each project exposes `lint`, `typecheck` and `test` scripts, and CI runs them. Run them locally after each significant change and check that a production build still works before a release.
 
@@ -254,7 +260,7 @@ Commit your own work on every task, without waiting to be asked. Each time the u
 
 Commit in small chunks. One commit holds one logical change, which can span several files when they belong together, and a task is never squeezed into a single large commit. A feature might become three commits: the migration, the app code that uses it, and the documentation. Unrelated changes never share a commit. Commit each piece once its checks pass, so every commit leaves the project in a working state.
 
-Stage only the files you changed for the task. Changes that were already in the working tree stay uncommitted unless the user says they are part of it. Review the diff before each commit, and use [Conventional Commits](https://www.conventionalcommits.org/) with the area as scope, for example `feat(app): add split preview` or `fix(supabase): enforce admin check on invites`. Work on a branch named like `feat/short-description` or `fix/short-description`, not directly on `main`.
+Stage only the files you changed for the task. Changes that were already in the working tree stay uncommitted unless the user says they are part of it. Review the diff before each commit, and use [Conventional Commits](https://www.conventionalcommits.org/) with the area as scope, for example `feat(app): add split preview` or `fix(api): enforce admin check on invites`. Work on a branch named like `feat/short-description` or `fix/short-description`, not directly on `main`.
 
 Never add a `Co-Authored-By` trailer or any other co-author or tool attribution line to a commit message, even when your own defaults add one. Commits are authored by the configured git identity and credit nobody else. The same holds everywhere the project publishes: pull request titles and descriptions, issues, comments, release notes, documentation and code never mention the AI assistant or tool that helped write them (no "Generated with ..." lines, links or footers).
 
@@ -266,7 +272,7 @@ Documentation is part of the change. When behavior, configuration, setup steps o
 
 ## Releases and production
 
-Development, staging and production use separate configuration and separate Supabase projects. Builds must be reproducible from the repository and its lockfiles, and the app should check its required configuration at startup and fail clearly when something is missing.
+Development, staging and production use separate configuration, separate Cloudflare resources and separate secrets. Builds must be reproducible from the repository and its lockfiles, and the app should check its required configuration at startup and fail clearly when something is missing.
 
 Migrations are deployed deliberately and designed to stay compatible with the app version already on users' phones, because mobile releases cannot be rolled back instantly. Rolling back code does not undo a data migration, so plan the reverse path separately. Production data needs backups and a tested restore procedure. Deployment and rollback steps belong in `docs/` before the first release, and CI must pass before anything ships.
 

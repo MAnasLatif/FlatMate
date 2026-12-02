@@ -1,11 +1,11 @@
 # FlatMate — Software Requirements Specification
 
-**Version:** 2.0
-**Date:** 2026-11-24
+**Version:** 2.1
+**Date:** 2026-12-02
 **Status:** Describes the product as built through Phase 3. Section 14 records every product decision.
 **Product:** Open-source app for people who share a flat
 **Platforms:** Android first, iOS from the same codebase
-**Stack:** Expo SDK 58, React Native, TypeScript (strict), Expo Router (typed routes), HeroUI Native 1.x, TanStack Query; Supabase (Auth, PostgreSQL with row-level security, Storage, Realtime, Edge Functions, pg_cron); Expo push service
+**Stack:** Expo SDK 58, React Native, TypeScript (strict), Expo Router (typed routes), HeroUI Native 1.x, TanStack Query; an API on Cloudflare (a Workers app with Hono and Better Auth, D1, R2, Durable Objects, Queues, Cron Triggers, Email Service); Expo push service
 
 This is the single source of truth for what FlatMate does and the rules behind it. How the parts are built is in [ARCHITECTURE.md](ARCHITECTURE.md), and the journeys through the app are in [USER-FLOWS.md](USER-FLOWS.md), and how it is tested in [TESTING.md](TESTING.md). When behavior changes, update this document in the same change.
 
@@ -67,7 +67,7 @@ Rules:
 - A person can be in several apartments with a different role in each. There can be several admins.
 - An apartment always keeps at least one admin: the last admin must appoint another before stepping down or leaving.
 - One-time expenses are allowed for every member until an admin turns it off for that member. Only admins manage repeatable expenses.
-- Every rule is enforced in the database, under row-level security and inside the functions that change data. Hiding a button is never the access control.
+- Every rule is enforced on the server: the API checks who is asking before it reads or writes, and decides every change in one transaction, with the database's own constraints behind it. Hiding a button is never the access control.
 
 ## 3. Navigation and screens
 
@@ -120,7 +120,7 @@ Rules:
 - **FR-02.1** Creating an apartment makes the creator its admin (section 3.1).
 - **FR-02.2** **Join code.** An apartment has one join code at a time, eight characters shown as XXXX-XXXX. It does not expire. Admins see it, copy it, share it, and change it, which stops the old one. Only admins can read it; joining matches on its hash, and wrong guesses are rate-limited.
 - **FR-02.3** **Joining needs approval.** A valid code sends a request. Any current admin lets the person in or declines, and the first to act decides; admins are told about requests, and the person about the answer. The person sees their pending requests, can cancel them, and may ask again after a decline. Invalid or changed codes fail safely.
-- **FR-02.4** **Invite emails.** An admin can type an address and FlatMate emails the join code (through an Edge Function and Resend). Limits: 20 emails a day per admin, and 3 a day to the same address from one apartment. The address is never stored; only a hash is kept for the limit. Without a configured email provider the app suggests sharing the code instead.
+- **FR-02.4** **Invite emails.** An admin can type an address and FlatMate emails the join code (through Cloudflare Email Service). Limits: 20 emails a day per admin, and 3 a day to the same address from one apartment. The address is never stored; only a hash is kept for the limit. If the email cannot be sent the app suggests sharing the code instead.
 - **FR-02.5** One person can be in several apartments. Balances, settings and roles never mix between them.
 - **FR-02.6** **Leaving and removal.** A member may leave; an admin may remove a member. Their records stay, and what they owe or are owed stays attached to them and is shown when they leave. A former member can still pay what they owe.
 - **FR-02.7** **Former members.** An admin can remove a former member from the list, which only hides them there and changes no record; they can still ask to join with a code. An admin can invite a former member back; the person accepts or declines from their home screen or My Apartments, and accepting makes them a member again. An admin can withdraw a waiting invitation.
@@ -261,7 +261,7 @@ A **debt simplification** writes, in one transaction: a transfer lowering what t
 ### 5.5 Rules that protect the ledger
 
 - Only members can be owed. A bill owed to a landlord or utility becomes a debt to the member who pays it; until then it has no creditor.
-- Financial writes run inside transactional database functions, under per-pair locks where amounts are checked, so partial state is never visible.
+- Financial writes run as one transaction each, and writes to one apartment are serialized (a version check makes a write that raced another start again on fresh data), so partial state is never visible and every check holds when it commits.
 - Anything that can be retried carries an idempotency key or a uniqueness rule: expenses, payments, offsets, adjustments, deposit actions, quick-adds, items, rooms, simplifications, and one charge per template and billing period.
 - Disputes hold only what they affect; uncontested amounts stay payable, and unresolved ones carry forward.
 - Time is the apartment's time: windows, settlement days, reminders and repeatable bills use its timezone, and short months are handled explicitly.
@@ -270,10 +270,10 @@ A **debt simplification** writes, in one transaction: a transfer lowering what t
 
 ### 6.1 How they are made and delivered
 
-- Every notifiable change writes an `audit_events` row; a trigger turns it into one `notifications` row per person to tell, in the same transaction. Reminders and budget alerts are not changes, so their jobs write notifications directly, each with a key so none is sent twice.
-- Push is a queue. While anything is due, pg_cron calls the `deliver-push` Edge Function every 10 seconds; it claims a batch, sends it through the Expo push service (FCM on Android), and reports the answer. Failed pushes are retried up to five times with growing delays; pushes older than a day are skipped; tokens of uninstalled apps are deleted.
-- About 15 minutes after a push, the function checks Expo's receipt. An ok receipt is deleted; `DeviceNotRegistered` deletes the token; other errors are kept for 30 days and credential errors are logged for maintainers.
-- Every notification type belongs to one push group (FR-01.3); a database test checks that each has one.
+- Every notifiable change writes an `audit_events` row and, in the same transaction, one `notifications` row per person to tell. Reminders and budget alerts are not changes, so their jobs write notifications directly, each with a key so none is sent twice.
+- Push is a queue. Each new notification is a queue message; its consumer sends it to the person's devices through the Expo push service (FCM on Android). Failed pushes are retried up to five times with growing delays; pushes older than a day are skipped; tokens of uninstalled apps are deleted.
+- About 15 minutes after a push, a scheduled job checks Expo's receipt. `DeviceNotRegistered` deletes the token, and credential errors are logged for maintainers.
+- Every notification type belongs to one push group (FR-01.3).
 
 ### 6.2 Where the red dots are
 
@@ -299,7 +299,7 @@ There is no list of past notifications; once read, a notification lives on in it
 - **The server is the only authority.** The phone keeps a copy of what the server said, never a second database.
 - **Offline reading.** The data the user has loaded is saved on the phone, encrypted with a key in the device keychain, per user, for up to 7 days, and deleted at sign-out; a version tag discards a copy an update cannot read. Offline, screens show it with the time it was last updated; a screen never loaded shows an offline state. Signed photo links are not saved, so a photo shows "Available when online".
 - **Writing needs a connection**, with one exception: adding an expense, which waits in the offline queue (FR-10.7). Every other action that writes is disabled offline, with the reason shown.
-- **Live updates.** Every write another member, or the same user on another device, could see sends a change event, including changes made by scheduled jobs. An event names only the kind of record that changed, never ids, amounts or names. The app refetches through row-level security, refreshes everything on reconnect and when it returns to the foreground, and never polls. A database test fails if a function writes visible data without sending an event.
+- **Live updates.** Every write another member, or the same user on another device, could see sends a change event, including changes made by scheduled jobs. An event names only the kind of record that changed, never ids, amounts or names. The app refetches what changed, refreshes everything on reconnect and when it returns to the foreground, and never polls.
 
 ## 8. UX and design
 
@@ -314,12 +314,12 @@ There is no list of past notifications; once read, a notification lives on in it
 
 ## 9. Data model
 
-All apartment-owned tables carry `apartment_id` and enforce row-level security; clients write financial and apartment data only through database functions. The tables, by area:
+All apartment-owned tables carry `apartment_id`, and the API checks membership before every read and write; clients change data only through the API, never the database. The tables, by area:
 
 | Area | Tables |
 |---|---|
-| People | `profiles`, `receiving_accounts`, `receiving_account_shares`, `notification_mutes`, `push_tokens` |
-| Apartments | `apartments`, `apartment_members`, `apartment_invites`, `join_requests`, `rejoin_invites`, `member_exits`, `member_exit_balances` |
+| People and sign-in | `user` (name, email, photo), `session`, `account`, `verification`, `rateLimit` (Better Auth), `receiving_accounts`, `receiving_account_shares`, `notification_mutes`, `push_tokens` |
+| Apartments | `apartments`, `apartment_members`, `apartment_invites`, `join_requests`, `join_attempts`, `invite_emails`, `rejoin_invites`, `member_exits`, `member_exit_balances` |
 | Expenses | `expense_categories`, `expenses`, `expense_revisions`, `expense_payers`, `expense_splits`, `expense_attachments`, `expense_templates` (quick-adds) |
 | Ledger | `ledger_entries`, `payments`, `payment_attachments`, `offsets`, `adjustments`, `debt_transfers`, `debt_transfer_answers` |
 | Disputes | `disputes`, `dispute_events`, `dispute_attachments`, `payment_disputes`, `payment_dispute_events` |
@@ -328,14 +328,15 @@ All apartment-owned tables carry `apartment_id` and enforce row-level security; 
 | Shared living | `deposits`, `deposit_actions`, `deposit_entries`, `inventory_items`, `inventory_costs`, `rooms`, `room_occupancies` |
 | Budgets | `budgets`, `budget_alerts` |
 | History and notifications | `audit_events`, `notifications`, `push_tickets` |
+| Concurrency | `write_guards` (never holds rows; its trigger checks and moves each apartment's `version`) |
 
-Receipts, payment proofs, dispute evidence and profile photos are in private Storage buckets, read through signed links that expire.
+Receipts, payment proofs, dispute evidence and profile photos are in a private R2 bucket, read through links the API signs for an hour.
 
 ## 10. Nonfunctional requirements
 
 | Area | Requirement |
 |---|---|
-| Security | Row-level security on every table; authorization, money arithmetic and state changes decided in the database; the service-role key only in server-side code; rate-limited join codes; validated input at every boundary |
+| Security | Authorization on every route; money arithmetic and state changes decided on the server; secrets only in the API; private photos behind short-lived signed links; rate-limited join codes; validated input at every boundary |
 | Privacy | Receiving accounts private unless shared; payments private to their two people and admins; no names, amounts or account details in push text, logs or change events; invite addresses never stored |
 | Reliability | Transactional financial writes; idempotent jobs and retries; backups with a tested restore before release |
 | Accuracy | Integer minor units, deterministic rounding, conservation of every split and ledger entry |
@@ -344,7 +345,7 @@ Receipts, payment proofs, dispute evidence and profile photos are in private Sto
 | Freshness | Changes by others or by scheduled jobs appear on open screens within seconds, without polling |
 | Accessibility | Screen-reader labels, font scaling, contrast, touch targets |
 | Platforms | Android first; iOS from the same code |
-| Open source | README, LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, `.env.example` files, migrations and tests; self-hosting with one's own Supabase project and EAS configuration |
+| Open source | README, LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, `.env.example` files, migrations and tests; self-hosting with one's own Cloudflare account and EAS configuration |
 
 ## 11. Acceptance criteria
 
@@ -369,26 +370,27 @@ Receipts, payment proofs, dispute evidence and profile photos are in private Sto
 
 | Phase | Scope | State |
 |---|---|---|
-| 0 Foundation | Repository, governance, Expo and HeroUI Native on Expo SDK 58, Supabase, migrations, RLS, CI, auth, tests | Done |
+| 0 Foundation | Repository, governance, Expo and HeroUI Native on Expo SDK 58, backend, migrations, authorization, CI, auth, tests | Done |
 | 1 Financial MVP | Apartments, roles, joining, expenses, splits, payers, receipts, ledgers, accounts, payments, objection windows, disputes, settlement, exits, offline reading, live sync, notifications | Done |
 | 2 Automation and reporting | Repeatable expenses, reminders and push preferences, push receipts, search and comparison, PDF statements, quick-adds, budgets, activity | Done |
 | 3 Shared living | Deposits, inventory, rooms and room splits, offline expense queue, debt simplification | Done |
-| 4 Release | Marketing website, privacy policy and terms, production environment (backups, restore, Realtime limits), error reporting and monitoring, quality pass (accessibility, performance), Android and iOS store releases, open-source launch | In progress: the website, with the privacy policy, terms, support and account deletion pages, is built in `web/` |
+| 4 Release | Marketing website, privacy policy and terms, production environment (backups, restore, live-update limits), error reporting and monitoring, quality pass (accessibility, performance), Android and iOS store releases, open-source launch | In progress: the website, with the privacy policy, terms, support and account deletion pages, is built in `web/`; the backend moved to Cloudflare (decision 13.9) |
 
-Before release, the hosted project also needs Google sign-in (an OAuth client) and the invite-email secrets.
+Before release, the API needs to be deployed to Cloudflare with its secrets, Google sign-in (an OAuth client) and a verified sender domain in Email Service.
 
 ## 13. Technical decisions
 
 These shape the code and are summarized here; [ARCHITECTURE.md](ARCHITECTURE.md) explains how they fit together.
 
-1. **One repository**, with `app/`, `supabase/`, `web/` and `docs/`. `app/` and `web/` are independent npm projects with their own lockfiles; there is no workspace until they need to share code. Rules for contributors and agents are in `AGENTS.md`.
+1. **One repository**, with `app/`, `api/`, `web/` and `docs/`. `app/`, `api/` and `web/` are independent npm projects with their own lockfiles; there is no workspace until they need to share code. Rules for contributors and agents are in `AGENTS.md`.
 2. **HeroUI Native 1.x on Expo SDK 58.** Its peer dependencies keep fixed majors (for example `tailwind-variants` 3), which Dependabot does not bump. From 1.1 its `BottomSheet` is a native sheet through `@lodev09/react-native-true-sheet` instead of `@gorhom/bottom-sheet`; the app opens sheets through its own `Sheet` wrapper, which keeps the open-and-close-by-state pattern.
 3. **The ledger model** of section 5: immutable records, derived balances, server-side splitting.
-4. **Event-driven sync** through private Realtime Broadcast messages that carry only a kind (section 7), chosen over polling, Postgres Changes or a local-first database, which would let writes skip the server's checks.
+4. **Event-driven sync** through WebSocket messages that carry only a kind (section 7), one Durable Object per apartment or user topic, chosen over polling or a local-first database, which would let writes skip the server's checks.
 5. **Unread dots instead of an inbox** (section 6.2).
-6. **Supabase Edge Functions** only where the database cannot do the work itself: push delivery and invite emails.
-7. **Passwords** need at least 8 characters. Supabase's leaked-password protection (passwords found in known breaches are refused) needs the Pro plan, so it is off on the free plan and is to be turned on with the production upgrade; the app already explains that refusal.
+6. **Authorization in the API.** D1 has no row-level security, so every route resolves the caller's membership and role before reading or writing, and a record outside the caller's apartments is reported as not found. Tests call each route as members, former members and strangers.
+7. **Passwords** need at least 8 characters and at most 128. Changing a password needs the current one, and resetting it ends every other session.
 8. **The website** (`web/`) is Next.js 16 with the App Router, statically rendered, styled with plain CSS tokens and CSS modules rather than a UI library, and hosted on Vercel at `flatmate.anaslatif.dev`. It has no accounts, cookies or analytics. Its interactive diagrams compute the example flat's splits with the same largest-remainder rule as the app (section 5.1), covered by unit tests.
+9. **The backend runs on Cloudflare** (decided 2026-12-02), replacing Supabase in place, without copying data. One Worker (Hono) serves the API with Better Auth sessions, which the app keeps in SecureStore; records are in D1, photos in private R2 behind links signed for an hour, live updates in Durable Objects, push delivery on a Queue, scheduled work on Cron Triggers, and email through Email Service. D1 has no row locks, so each write to an apartment commits as one batch behind a version check and runs again if another write landed first. Changing email confirms both addresses together through the API. Workers Paid is required for the Durable Objects, Queues and the limits used.
 
 ## 14. Product decisions
 
@@ -399,7 +401,7 @@ All decided between 2026-11-13 and 2026-11-25.
 3. **The payment objection window** starts when the payment is recorded.
 4. **Late objections** open an adjustment case and never change closed history. The two members agree on the adjustment; if they cannot, a neutral admin decides.
 5. **Only members can be owed.** A third-party bill becomes a debt to the member who pays it.
-6. **Receiving accounts** are private, shared per apartment, masked until revealed; protected by encryption at rest and row-level security, with no extra column encryption.
+6. **Receiving accounts** are private, shared per apartment, masked until revealed; protected by encryption at rest and the API's authorization, with no extra column encryption.
 7. **One currency per apartment**, PKR by default, no conversion.
 8. **Visibility.** Every current member sees all of the apartment's expenses; a payment is visible to its two people and admins; a former member sees only the records they were part of.
 9. **Settlement periods** run from the settlement day to the day before the next; 29 to 31 fall on the last day of short months; changes apply from the next period.
@@ -427,4 +429,4 @@ All decided between 2026-11-13 and 2026-11-25.
 
 ---
 
-**Document control.** Keep this document true: change it in the same piece of work that changes behavior, and record new product decisions in section 14. Schema changes happen only through versioned migrations in `supabase/migrations/`.
+**Document control.** Keep this document true: change it in the same piece of work that changes behavior, and record new product decisions in section 14. Schema changes happen only through versioned migrations in `api/migrations/`.
