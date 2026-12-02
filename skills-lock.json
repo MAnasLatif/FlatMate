@@ -74,6 +74,13 @@
       "skillPath": "skills/heroui-native/SKILL.md",
       "computedHash": "f1769079a8b741a65bcc2a0b052e2d26c3fc5959b43df0a39cdaacffff59558d"
     },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "commit": "b5394650b94dbf5e6d03baa8765070bff6aa8d86",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "ace556dd361b08bae4a5e363bb83a91d51b0b258d9b278384a9382d85c1aa411"
+    },
     "performance": {
       "source": "addyosmani/web-quality-skills",
       "sourceType": "github",
