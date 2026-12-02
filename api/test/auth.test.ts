@@ -100,4 +100,18 @@ describe('auth', () => {
       (await post('/sign-in/email', { email: newEmail, password: 'second-password-2' })).token,
     ).toBeTruthy();
   });
+
+  it('closes the direct change-email endpoints, so both addresses are always checked', async () => {
+    for (const path of [
+      '/api/auth/email-otp/request-email-change',
+      '/api/auth/email-otp/change-email',
+    ]) {
+      const response = await exports.default.fetch(`http://api.test${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      expect(response.status).toBe(404);
+    }
+  });
 });

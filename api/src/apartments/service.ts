@@ -139,18 +139,28 @@ export async function createApartment(creatorId: string, input: NewApartment): P
   });
 }
 
-/** The apartments the user currently belongs to, newest membership first. */
-export async function myApartments(userId: string): Promise<Apartment[]> {
+export type MyApartment = {
+  role: 'admin' | 'member';
+  canAddExpense: boolean;
+  apartment: Apartment;
+};
+
+/** The apartments the user currently belongs to, oldest membership first, with their role. */
+export async function myApartments(userId: string): Promise<MyApartment[]> {
   const { results } = await db()
     .prepare(
-      `select ${APARTMENT_COLUMNS}
+      `select ${APARTMENT_COLUMNS}, m.role as member_role, m.can_add_expense as member_can_add
        from apartments a join apartment_members m on m.apartment_id = a.id
        where m.user_id = ? and m.left_at is null
-       order by m.joined_at desc`,
+       order by m.joined_at`,
     )
     .bind(userId)
-    .all<ApartmentRow>();
-  return results.map(toApartment);
+    .all<ApartmentRow & { member_role: 'admin' | 'member'; member_can_add: number }>();
+  return results.map(({ member_role, member_can_add, ...row }) => ({
+    role: member_role,
+    canAddExpense: member_can_add === 1,
+    apartment: toApartment(row),
+  }));
 }
 
 export async function getApartment(apartmentId: string): Promise<Apartment> {

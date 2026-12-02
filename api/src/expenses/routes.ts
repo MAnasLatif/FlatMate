@@ -4,7 +4,13 @@ import { z } from 'zod';
 import { asHistory, asMember, router } from '../http/app.ts';
 import { id, isoDate, minor, optionalText, page } from '../http/schemas.ts';
 import { myBalances, myObligations, myPairBalances, myPairExpenses } from '../ledger/balances.ts';
-import { expenseDetail, monthlySpending, myMonthlyShare, searchExpenses } from './queries.ts';
+import {
+  expenseDetail,
+  expenseReceipts,
+  monthlySpending,
+  myMonthlyShare,
+  searchExpenses,
+} from './queries.ts';
 import {
   editExpense,
   postExpense,
@@ -137,6 +143,9 @@ export const apartmentExpenseRoutes = router()
 export const expenseRoutes = router()
   .get('/:expenseId', async (c) =>
     c.json({ expense: await expenseDetail(c.req.param('expenseId'), c.var.user.id) }),
+  )
+  .get('/:expenseId/receipts', async (c) =>
+    c.json({ receipts: await expenseReceipts(c.req.param('expenseId'), c.var.user.id) }),
   )
   .patch('/:expenseId', zValidator('json', expenseEdit), async (c) => {
     const revision = await editExpense(

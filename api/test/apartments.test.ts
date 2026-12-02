@@ -58,7 +58,10 @@ describe('apartments', () => {
     await call(zubair, 'POST', '/v1/apartments', { ...flat, name: 'Other flat' });
 
     const list = await call(anas, 'GET', '/v1/apartments');
-    expect(list.json.apartments.map((a: { id: string }) => a.id)).toEqual([mine]);
+    expect(list.json.apartments.map((a: { apartment: { id: string } }) => a.apartment.id)).toEqual([
+      mine,
+    ]);
+    expect(list.json.apartments[0]).toMatchObject({ role: 'admin', canAddExpense: true });
 
     const foreign = await call(zubair, 'GET', `/v1/apartments/${mine}`);
     expect(foreign.status).toBe(403);

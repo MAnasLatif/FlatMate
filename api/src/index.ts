@@ -39,6 +39,9 @@ const app = new Hono()
     return c.json({ error: 'internal' }, 500);
   })
   .get('/health', (c) => c.json({ ok: true }))
+  // Email change goes through /v1/me/email-change, which checks both addresses.
+  .post('/api/auth/email-otp/request-email-change', (c) => c.json({ error: 'not_found' }, 404))
+  .post('/api/auth/email-otp/change-email', (c) => c.json({ error: 'not_found' }, 404))
   .on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw))
   .route('/files', fileRoutes)
   .use('/v1/*', requireUser)

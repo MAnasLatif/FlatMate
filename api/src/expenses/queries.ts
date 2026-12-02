@@ -298,3 +298,8 @@ export async function monthlySpending(
     return { month, totalMinor: row?.total ?? 0, myShareMinor: row?.mine ?? 0 };
   });
 }
+
+/** An expense's receipt photos, oldest first, for anyone who can see the expense. */
+export async function expenseReceipts(expenseId: string, me: string) {
+  return (await expenseDetail(expenseId, me)).attachments;
+}

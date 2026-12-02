@@ -23,6 +23,7 @@ import {
   unreadNotifications,
   unregisterPushToken,
 } from './notifications.ts';
+import { confirmEmailChange, requestEmailChange } from './email-change.ts';
 import { displayNames, myProfile, removeAvatar, setAvatar, updateDisplayName } from './profile.ts';
 
 const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);
@@ -52,6 +53,29 @@ export const meRoutes = router()
     await removeAvatar(c.var.user.id);
     return c.body(null, 204);
   })
+  .post(
+    '/email-change',
+    zValidator('json', z.object({ newEmail: z.email().max(254) })),
+    async (c) => {
+      await requestEmailChange(c.req.raw.headers, c.var.user.email, c.req.valid('json').newEmail);
+      return c.body(null, 204);
+    },
+  )
+  .post(
+    '/email-change/confirm',
+    zValidator(
+      'json',
+      z.object({
+        newEmail: z.email().max(254),
+        currentCode: z.string().regex(/^\d{6}$/),
+        newCode: z.string().regex(/^\d{6}$/),
+      }),
+    ),
+    async (c) => {
+      await confirmEmailChange(c.req.raw.headers, c.var.user.email, c.req.valid('json'));
+      return c.body(null, 204);
+    },
+  )
   .get('/accounts', async (c) => c.json({ accounts: await myAccounts(c.var.user.id) }))
   .post('/accounts', zValidator('json', account), async (c) =>
     c.json({ id: await createAccount(c.var.user.id, c.req.valid('json')) }, 201),
