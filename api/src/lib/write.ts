@@ -106,6 +106,10 @@ export async function writeApartment<T>(
       .first<number>('version');
     if (version === null) throw new AppError('apartment_not_found', 404);
     const write = await build();
+    // Nothing to change (an answer repeated, a setting already so): no guard,
+    // so a no-op never makes a concurrent write start again.
+    if (write.statements.length === 0 && !write.events?.length && !write.changes)
+      return write.result;
     const guard = db()
       .prepare('insert into write_guards (apartment_id, expected_version) values (?, ?)')
       .bind(apartmentId, version);
