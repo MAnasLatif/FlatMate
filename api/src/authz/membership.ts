@@ -77,7 +77,7 @@ export async function requireMember(apartmentId: string, userId: string): Promis
 
 export async function requireAdmin(apartmentId: string, userId: string): Promise<Membership> {
   const membership = await requireMember(apartmentId, userId);
-  if (membership.role !== 'admin') throw new AppError('admin_only', 403);
+  if (membership.role !== 'admin') throw new AppError('not_admin', 403);
   return membership;
 }
 

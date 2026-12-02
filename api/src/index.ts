@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 
 import { apartmentRoutes } from './apartments/routes.ts';
 import { auth } from './auth/auth.ts';
+import { requireUser } from './http/app.ts';
 import { AppError, fromDatabaseError } from './lib/errors.ts';
 import type { PushJob } from './notifications/push-job.ts';
 import { ApartmentHub } from './realtime/hub.ts';
@@ -19,6 +20,7 @@ const app = new Hono()
   })
   .get('/health', (c) => c.json({ ok: true }))
   .on(['GET', 'POST'], '/api/auth/*', (c) => auth().handler(c.req.raw))
+  .use('/v1/*', requireUser)
   .route('/v1/apartments', apartmentRoutes);
 
 export type AppType = typeof app;
