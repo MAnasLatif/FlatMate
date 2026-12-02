@@ -1,0 +1,170 @@
+.wrap {
+  display: grid;
+  gap: calc(var(--u) * 3);
+}
+
+.steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 1);
+}
+
+.stepButton {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.25);
+  min-height: 48px;
+  padding: 0 calc(var(--u) * 2.25) 0 calc(var(--u) * 0.75);
+  border: 2px solid var(--rule);
+  border-radius: 999px;
+  background: var(--ground);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+
+.stepButton:hover {
+  border-color: var(--ink);
+}
+
+.stepButton[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.stepCount {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-weight: 800;
+}
+
+.diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: calc(var(--u) * 5);
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .diagram {
+    grid-template-columns: 1fr;
+    gap: calc(var(--u) * 3);
+  }
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.route {
+  animation: routeIn 700ms var(--ease-out) both;
+}
+
+@keyframes routeIn {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+.routeLine {
+  stroke: var(--line-color);
+  stroke-width: 9;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.routeEnd {
+  stroke: var(--line-color);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.amount {
+  font-size: 16px;
+  font-weight: 800;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  font-variant-numeric: tabular-nums;
+}
+
+.station {
+  fill: var(--ground);
+  stroke: var(--line-color);
+  stroke-width: 9;
+}
+
+.person {
+  font-size: 19px;
+  font-weight: 800;
+  fill: var(--ink);
+}
+
+.caption {
+  display: grid;
+  gap: calc(var(--u) * 2);
+}
+
+.caption p {
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+
+/* The debts as a timetable: names left, amounts right in tabular figures. */
+.timetable {
+  width: 100%;
+  max-width: 26rem;
+  border-collapse: collapse;
+  font-weight: 600;
+}
+
+.timetable th,
+.timetable td {
+  padding: calc(var(--u) * 1) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.timetable th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.timetable td {
+  text-align: right;
+  font-weight: 800;
+}
+
+.swatch {
+  display: inline-block;
+  width: 18px;
+  height: 7px;
+  margin-right: calc(var(--u) * 1.25);
+  border-radius: 4px;
+  vertical-align: 0.15em;
+  background: var(--line-color);
+}
+
+/* On phones the drawing scales down, so its labels scale up to stay readable. */
+@media (max-width: 640px) {
+  .amount {
+    font-size: 30px;
+    stroke-width: 9px;
+  }
+  .person {
+    font-size: 32px;
+  }
+}
