@@ -236,8 +236,8 @@ export default function HomePage() {
         <div className={styles.split}>
           <p className={styles.prose}>
             FlatMate is released under the {site.licence} licence. Read every line of it, report a
-            problem, or run your own copy on your own Supabase project. The rules that keep balances
-            honest live in the database, where you can read them too.
+            problem, or run your own copy on your own Cloudflare account. The rules that keep
+            balances honest live in the server code, where you can read them too.
           </p>
           <div className={styles.heroActions}>
             <a href={site.sourceUrl} className={styles.secondary}>

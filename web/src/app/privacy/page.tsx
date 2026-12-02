@@ -147,10 +147,11 @@ const sections: DocSection[] = [
           </thead>
           <tbody>
             <tr>
-              <td>Supabase</td>
+              <td>Cloudflare</td>
               <td>
-                Hosts the database, sign-in and photo storage, in its Singapore region. Photos are
-                kept in private storage and shown only through short-lived links.
+                Runs the FlatMate service: the database, sign-in, photo storage and the emails with
+                sign-in codes and join codes. Photos are kept in private storage and shown only
+                through short-lived links.
               </td>
             </tr>
             <tr>
@@ -162,10 +163,6 @@ const sections: DocSection[] = [
             <tr>
               <td>Google</td>
               <td>Signs you in, if you choose Continue with Google.</td>
-            </tr>
-            <tr>
-              <td>Resend</td>
-              <td>Sends join-code emails when an admin invites someone by email.</td>
             </tr>
             <tr>
               <td>Vercel</td>

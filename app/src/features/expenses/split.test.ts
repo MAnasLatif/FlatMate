@@ -8,7 +8,7 @@ import {
 } from './split';
 
 // The ids sort Anas, Zubair, Ajmal, which decides who gets leftover units.
-// The same cases are in supabase/tests/database/split_test.sql.
+// The server's own cases are in api/test/split.test.ts; both follow SRS 5.2.
 const A = '11111111-1111-1111-1111-111111111111'; // Anas
 const Z = '22222222-2222-2222-2222-222222222222'; // Zubair
 const J = '33333333-3333-3333-3333-333333333333'; // Ajmal

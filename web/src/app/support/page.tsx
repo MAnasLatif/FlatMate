@@ -110,8 +110,8 @@ const faqs: { question: string; answer: React.ReactNode }[] = [
     answer: (
       <p>
         Yes. FlatMate is open source under the {site.licence} licence. The{' '}
-        <a href={site.sourceUrl}>repository</a> explains how to run it with your own Supabase
-        project.
+        <a href={site.sourceUrl}>repository</a> explains how to run it on your own Cloudflare
+        account.
       </p>
     ),
   },

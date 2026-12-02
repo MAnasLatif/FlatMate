@@ -97,6 +97,6 @@ What the app processes, from the code and SRS:
 - Apartment records: expenses, splits, payments, disputes, deposits, inventory, rooms, comments; receipt and payment-proof photos in private storage behind signed URLs.
 - Receiving accounts (bank or wallet title and number), private unless the owner shares them with an apartment.
 - Push tokens for notifications; notification preferences.
-- Processors: Supabase (database, auth, storage; hosted in Singapore, `ap-southeast-1`), Expo push service with Firebase Cloud Messaging and Apple Push Notification service, Google for Google sign-in, Resend for invite emails once configured.
+- Processors: Cloudflare (the API on Workers, database on D1, photos on R2, live updates, and the sign-in and invite emails through Email Service), Expo push service with Firebase Cloud Messaging and Apple Push Notification service, Google for Google sign-in.
 - No analytics, advertising or tracking SDKs in the app. No data sold.
 - PDF statements are generated on the phone and not stored on a server.
